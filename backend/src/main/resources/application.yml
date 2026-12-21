@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: gestor-lavadero-web
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:lavadero}
+    username: ${DB_USER:lavadero}
+    password: ${DB_PASSWORD:lavadero}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}

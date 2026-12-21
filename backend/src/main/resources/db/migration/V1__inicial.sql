@@ -1,0 +1,2 @@
+-- Migración inicial, vacía: deja el mecanismo de Flyway funcionando.
+-- Las tablas de lavaderos, usuarios, etc. se agregan en los próximos pasos del plan (PLAN_WEB.md).
