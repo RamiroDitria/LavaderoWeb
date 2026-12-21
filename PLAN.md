@@ -28,7 +28,9 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
 - [x] **Paso 1: base del proyecto** (21/12/2026). Ver estructura y decisiones abajo.
 - [x] **Paso 2: lavaderos y login** (21/12/2026). Login por usuario y contraseña (no mail, no
   cuenta de Google). Ver "Paso a paso" más abajo.
-- [ ] Paso 3 en adelante: ver "Paso a paso" más abajo.
+- [x] **Paso 3: servicios y precios** (21/12/2026). Solo el Dueño gestiona servicios. Ver "Paso a
+  paso" más abajo.
+- [ ] Paso 4 en adelante: ver "Paso a paso" más abajo.
 
 ## Decisiones de estructura (fijas antes de seguir)
 
@@ -104,10 +106,12 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
   - Referencia en el escritorio: `auth/` (`Usuario`, `RolUsuario`, `AuthService`).
   - Usuario de prueba para desarrollo (`DevDataSeeder`, perfil `!test`): `admin` / `admin123`.
 
-- [ ] **3. Servicios y precios.**
+- [x] **3. Servicios y precios.** (21/12/2026)
   - Puerto de `servicios/` (escritorio): `Servicio`, precio por tipo de vehículo
-    (`vehiculos/TipoVehiculo`).
-  - Pantalla de ABM de servicios (alta/baja/modificación), con precio por tipo de vehículo.
+    (`vehiculos/TipoVehiculo`). Nombre único por lavadero (no global, a diferencia del escritorio).
+  - Pantalla de ABM de servicios (alta/baja/modificación), con precio por tipo de vehículo. Solo
+    el rol **Dueño** puede escribir (en el escritorio podía el Encargado); Encargado y Empleado
+    solo listan, para poder asignar servicios a una orden en el Paso 4.
   - Test de aislamiento.
 
 - [ ] **4. Tablero.**
