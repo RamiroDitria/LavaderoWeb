@@ -26,7 +26,9 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
 ## Estado actual
 
 - [x] **Paso 1: base del proyecto** (21/12/2026). Ver estructura y decisiones abajo.
-- [ ] Paso 2 en adelante: ver "Paso a paso" más abajo.
+- [x] **Paso 2: lavaderos y login** (21/12/2026). Login por usuario y contraseña (no mail, no
+  cuenta de Google). Ver "Paso a paso" más abajo.
+- [ ] Paso 3 en adelante: ver "Paso a paso" más abajo.
 
 ## Decisiones de estructura (fijas antes de seguir)
 
@@ -87,16 +89,20 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
   `lavadero_test` para tests. `dev.sh` levanta todo. `/api/health` responde y el frontend lo
   muestra en pantalla.
 
-- [ ] **2. Lavaderos y login.**
-  - Tabla `lavaderos` (nombre, datos básicos) y `usuarios` (mail, contraseña hasheada con BCrypt,
-    rol, `lavadero_id`). Migración Flyway.
-  - Spring Security: login por formulario (mail + contraseña), sesión con cookie. Logout.
+- [x] **2. Lavaderos y login.** (21/12/2026)
+  - Tabla `lavaderos` (nombre, datos básicos) y `usuarios` (usuario, contraseña hasheada con
+    BCrypt, rol, `lavadero_id`). Migración Flyway.
+  - Spring Security: login por usuario + contraseña (no mail, no cuenta de Google — es un
+    programa interno), sesión con cookie. Logout. Hoy un usuario pertenece a un solo lavadero; un
+    mismo dueño con varios lavaderos/sucursales y un usuario con acceso a todos ellos queda para
+    más adelante ("varias sucursales", Etapa 3).
   - `TenantContext` que resuelve el lavadero del usuario logueado en cada request.
   - Pantallas de login y logout en el frontend. Un layout base que ya muestre el nombre del
     lavadero y del usuario logueado.
   - **Test de aislamiento obligatorio**: dos lavaderos, cada uno con su usuario, verificar que
     las consultas de uno no traen nada del otro.
   - Referencia en el escritorio: `auth/` (`Usuario`, `RolUsuario`, `AuthService`).
+  - Usuario de prueba para desarrollo (`DevDataSeeder`, perfil `!test`): `admin` / `admin123`.
 
 - [ ] **3. Servicios y precios.**
   - Puerto de `servicios/` (escritorio): `Servicio`, precio por tipo de vehículo
