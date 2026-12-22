@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { CarIcon, PencilIcon, PlusIcon, TrashIcon } from '../../components/ui/icons'
 import { ApiError } from '../../lib/api'
+import { formatearPrecio } from '../../lib/fechas'
 import { useAuth } from '../auth/useAuth'
 import { useServicios } from '../servicios/useServicios'
 import type { Servicio, TipoVehiculo } from '../servicios/types'
@@ -31,10 +32,6 @@ const COLUMNAS: { estado: EstadoOrden; titulo: string; acento: string; punto: st
   { estado: 'LAVANDO', titulo: 'En lavado', acento: 'bg-sky-400', punto: 'bg-sky-400' },
   { estado: 'LISTO', titulo: 'Listo para entregar', acento: 'bg-emerald-400', punto: 'bg-emerald-400' },
 ]
-
-function formatearPrecio(valor: number) {
-  return `$${valor.toLocaleString('es-AR')}`
-}
 
 export function TableroPage() {
   useOrdenesEventos()
@@ -69,30 +66,32 @@ export function TableroPage() {
       <div className="relative overflow-hidden rounded-2xl">
         <video autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" src={HERO_VIDEO_URL} />
         <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/95 via-zinc-900/80 to-indigo-900/50" />
-        <div className="relative flex flex-wrap items-end justify-between gap-6 px-7 py-8">
-          <div className="flex flex-wrap gap-10">
+        <div className="relative space-y-5 px-5 py-6 sm:px-7 sm:py-8">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-medium uppercase tracking-widest text-white/50">Autos ingresados hoy</p>
-              <p className="mt-1 text-4xl font-bold tracking-tight text-white tabular-nums">
-                {contadores?.autosIngresadosHoy ?? '—'}
+              <p className="text-xs font-medium uppercase tracking-widest text-white/50">Facturado hoy</p>
+              <p className="mt-1 text-3xl font-bold tracking-tight text-white tabular-nums sm:text-4xl">
+                {contadores ? formatearPrecio(contadores.facturadoHoy) : '—'}
               </p>
             </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-widest text-white/50">Servicios realizados hoy</p>
-              <p className="mt-1 text-4xl font-bold tracking-tight text-white tabular-nums">
-                {contadores?.serviciosRealizadosHoy ?? '—'}
-              </p>
-            </div>
+            <Button onClick={() => setMostrarForm(true)} className="shrink-0">
+              <PlusIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">Nuevo ingreso</span>
+              <span className="sm:hidden">Ingreso</span>
+            </Button>
           </div>
-          <Button onClick={() => setMostrarForm(true)}>
-            <PlusIcon className="h-4 w-4" />
-            Nuevo ingreso
-          </Button>
+
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-8">
+            <Dato titulo="Autos ingresados" valor={contadores?.autosIngresadosHoy ?? '—'} />
+            <Dato titulo="Servicios realizados" valor={contadores?.serviciosRealizadosHoy ?? '—'} />
+            <Dato titulo="Efectivo" valor={contadores ? formatearPrecio(contadores.efectivoHoy) : '—'} />
+            <Dato titulo="Transferencia" valor={contadores ? formatearPrecio(contadores.transferenciaHoy) : '—'} />
+          </div>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
           {COLUMNAS.map(({ estado }) => (
             <div key={estado} className="space-y-3 rounded-xl border border-zinc-200/80 bg-white p-5">
               <Skeleton className="h-5 w-32" />
@@ -102,7 +101,7 @@ export function TableroPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
           {COLUMNAS.map(({ estado, titulo, acento, punto }) => {
             const items = ordenesDe(estado)
             return (
@@ -199,6 +198,15 @@ export function TableroPage() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+function Dato({ titulo, valor }: { titulo: string; valor: string | number }) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-white/40">{titulo}</p>
+      <p className="text-lg font-semibold text-white tabular-nums">{valor}</p>
     </div>
   )
 }

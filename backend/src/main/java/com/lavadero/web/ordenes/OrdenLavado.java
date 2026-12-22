@@ -42,6 +42,10 @@ public class OrdenLavado {
     @Column(nullable = false, length = 20)
     private EstadoOrdenLavado estado;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private OrigenOrden origen = OrigenOrden.MANUAL;
+
     @Column(name = "fecha_ingreso", nullable = false)
     private LocalDateTime fechaIngreso;
 

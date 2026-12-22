@@ -16,6 +16,12 @@ public class ClienteService {
 
     @Transactional
     public Cliente crear(String nombre, String apellido, String telefono, String email) {
+        return crear(tenantContext.lavaderoId(), nombre, apellido, telefono, email);
+    }
+
+    /** Con el lavadero explícito: lo usa el formulario público del QR, que no tiene sesión. */
+    @Transactional
+    public Cliente crear(Long lavaderoId, String nombre, String apellido, String telefono, String email) {
         if (nombre == null || nombre.isBlank()) {
             throw ServiceException.reglaNegocio("CLIENTE_SIN_NOMBRE", "El cliente necesita un nombre");
         }
@@ -23,7 +29,7 @@ public class ClienteService {
             throw ServiceException.reglaNegocio("CLIENTE_SIN_TELEFONO", "El cliente necesita un teléfono");
         }
         Cliente cliente = new Cliente();
-        cliente.setLavaderoId(tenantContext.lavaderoId());
+        cliente.setLavaderoId(lavaderoId);
         cliente.setNombre(nombre.trim());
         cliente.setApellido(apellido == null || apellido.isBlank() ? null : apellido.trim());
         cliente.setTelefono(normalizarTelefono(telefono));
@@ -36,17 +42,24 @@ public class ClienteService {
      * asigna el vehículo nuevo en vez de duplicarlo.
      */
     public Optional<Cliente> buscarPorTelefono(String telefono) {
+        return buscarPorTelefono(tenantContext.lavaderoId(), telefono);
+    }
+
+    public Optional<Cliente> buscarPorTelefono(Long lavaderoId, String telefono) {
         if (telefono == null || telefono.isBlank()) {
             return Optional.empty();
         }
-        return clienteRepository.findFirstByLavaderoIdAndTelefonoOrderByIdAsc(
-                tenantContext.lavaderoId(), normalizarTelefono(telefono));
+        return clienteRepository.findFirstByLavaderoIdAndTelefonoOrderByIdAsc(lavaderoId, normalizarTelefono(telefono));
     }
 
     public Cliente obtener(Long id) {
+        return obtener(tenantContext.lavaderoId(), id);
+    }
+
+    public Cliente obtener(Long lavaderoId, Long id) {
         Cliente cliente = clienteRepository.findById(id)
                 .orElseThrow(() -> ServiceException.noEncontrado("CLIENTE_NO_ENCONTRADO", "No existe el cliente " + id));
-        if (!cliente.getLavaderoId().equals(tenantContext.lavaderoId())) {
+        if (!cliente.getLavaderoId().equals(lavaderoId)) {
             throw ServiceException.noEncontrado("CLIENTE_NO_ENCONTRADO", "No existe el cliente " + id);
         }
         return cliente;

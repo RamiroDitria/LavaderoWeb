@@ -47,3 +47,24 @@ export async function api<T>(path: string, opciones: RequestInit = {}): Promise<
 
   return datos as T
 }
+
+/** Descarga un archivo del backend (PDF, etc.) disparando el "guardar como" del navegador. */
+export async function apiDescargar(path: string, nombreArchivo: string): Promise<void> {
+  const respuesta = await fetch(`/api${path}`, { credentials: 'include' })
+
+  if (!respuesta.ok) {
+    const texto = await respuesta.text()
+    const datos = texto ? JSON.parse(texto) : undefined
+    throw new ApiError(datos?.codigo ?? 'ERROR', datos?.mensaje ?? 'No se pudo descargar el archivo')
+  }
+
+  const blob = await respuesta.blob()
+  const url = URL.createObjectURL(blob)
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = nombreArchivo
+  document.body.appendChild(enlace)
+  enlace.click()
+  enlace.remove()
+  URL.revokeObjectURL(url)
+}

@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Field'
 import { SkeletonTabla } from '../../components/ui/Skeleton'
 import { PencilIcon, TrashIcon, WrenchIcon } from '../../components/ui/icons'
 import { ApiError } from '../../lib/api'
+import { formatearPrecio } from '../../lib/fechas'
 import { useAuth } from '../auth/useAuth'
 import { useCrearServicio, useDesactivarServicio, useEditarServicio, useServicios } from './useServicios'
 import type { Servicio, TipoVehiculo } from './types'
@@ -16,10 +17,6 @@ const ETIQUETAS: Record<TipoVehiculo, string> = {
   AUTO: 'Auto',
   CAMIONETA: 'Camioneta',
   MOTO: 'Moto',
-}
-
-function formatearPrecio(valor: number) {
-  return `$${valor.toLocaleString('es-AR')}`
 }
 
 export function ServiciosPage() {

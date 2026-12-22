@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { Input } from '../../components/ui/Field'
 import { SkeletonTabla } from '../../components/ui/Skeleton'
 import { ClockIcon } from '../../components/ui/icons'
+import { formatearFechaHora, formatearPrecio, hoyISO } from '../../lib/fechas'
 import type { EstadoOrden } from '../ordenes/types'
 import { useHistorial } from './useHistorial'
 
@@ -14,17 +15,6 @@ const ESTADOS: Record<EstadoOrden, { texto: string; tono: 'ambar' | 'azul' | 've
   LAVANDO: { texto: 'En lavado', tono: 'azul' },
   LISTO: { texto: 'Listo', tono: 'verde' },
   COBRADO_RETIRADO: { texto: 'Cobrado', tono: 'neutral' },
-}
-
-function hoyISO() {
-  const hoy = new Date()
-  const mes = String(hoy.getMonth() + 1).padStart(2, '0')
-  const dia = String(hoy.getDate()).padStart(2, '0')
-  return `${hoy.getFullYear()}-${mes}-${dia}`
-}
-
-function formatearFecha(valor: string | null) {
-  return valor ? new Date(valor).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
 }
 
 export function HistorialPage() {
@@ -99,8 +89,8 @@ export function HistorialPage() {
                       <td className="px-5 py-3">
                         <Badge tono={ESTADOS[orden.estado].tono}>{ESTADOS[orden.estado].texto}</Badge>
                       </td>
-                      <td className="px-5 py-3 text-zinc-500 tabular-nums">{formatearFecha(orden.fechaIngreso)}</td>
-                      <td className="px-5 py-3 text-zinc-500 tabular-nums">{formatearFecha(orden.fechaCobro)}</td>
+                      <td className="px-5 py-3 text-zinc-500 tabular-nums">{formatearFechaHora(orden.fechaIngreso)}</td>
+                      <td className="px-5 py-3 text-zinc-500 tabular-nums">{formatearFechaHora(orden.fechaCobro)}</td>
                       <td className="px-5 py-3 text-zinc-600">
                         {orden.medioPago ? (
                           <Badge tono="indigo">{orden.medioPago === 'EFECTIVO' ? 'Efectivo' : 'Transferencia'}</Badge>
@@ -109,7 +99,7 @@ export function HistorialPage() {
                         )}
                       </td>
                       <td className="px-5 py-3 text-right font-medium text-zinc-900 tabular-nums">
-                        ${orden.total.toLocaleString('es-AR')}
+                        {formatearPrecio(orden.total)}
                       </td>
                     </tr>
                   ))}

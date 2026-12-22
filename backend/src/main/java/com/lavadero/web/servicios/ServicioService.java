@@ -78,9 +78,14 @@ public class ServicioService {
     }
 
     public Servicio obtener(Long id) {
+        return obtener(tenantContext.lavaderoId(), id);
+    }
+
+    /** Con el lavadero explícito: lo usa el formulario público del QR, que no tiene sesión. */
+    public Servicio obtener(Long lavaderoId, Long id) {
         Servicio servicio = servicioRepository.findById(id)
                 .orElseThrow(() -> ServiceException.noEncontrado("SERVICIO_NO_ENCONTRADO", "No existe el servicio " + id));
-        if (!servicio.getLavaderoId().equals(tenantContext.lavaderoId())) {
+        if (!servicio.getLavaderoId().equals(lavaderoId)) {
             throw ServiceException.noEncontrado("SERVICIO_NO_ENCONTRADO", "No existe el servicio " + id);
         }
         return servicio;

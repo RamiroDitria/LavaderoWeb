@@ -1,0 +1,76 @@
+# Despliegue en un VPS. Las credenciales salen de un archivo .env al lado de este archivo
+# (copiar .env.example y completarlo). Levantar con:
+#   docker compose -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-lavadero}
+      POSTGRES_USER: ${DB_USER:-lavadero}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-lavadero}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # La base no se expone a internet: solo la ve el backend por la red interna.
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-lavadero}
+      DB_USER: ${DB_USER:-lavadero}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_MAIL_HOST: ${SMTP_HOST:-}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SMTP_USER:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
+      # Detrás de un proxy con HTTPS: para que las cookies y los links salgan bien.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # Poner en true una vez que el dominio tenga HTTPS (si no, no vas a poder loguearte por HTTP).
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Usuario dueño inicial, solo se usa en el primer arranque con la base vacía.
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Falta ADMIN_PASSWORD en el .env}
+      LAVADERO_NOMBRE: ${LAVADERO_NOMBRE:-Mi Lavadero}
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+  # Backup diario de la base, con retención de 14 días.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: >
+      sh -c 'while true; do
+        pg_dump -h db -U ${DB_USER:-lavadero} ${DB_NAME:-lavadero} | gzip > /backups/lavadero-$$(date +%%Y%%m%%d-%%H%%M).sql.gz;
+        find /backups -name "lavadero-*.sql.gz" -mtime +14 -delete;
+        sleep 86400;
+      done'
+
+volumes:
+  db-data:

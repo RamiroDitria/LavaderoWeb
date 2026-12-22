@@ -16,3 +16,12 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+// PWA: en desarrollo no se registra para no pelear con el hot-reload de Vite.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* si no se puede registrar, la app funciona igual: solo no queda instalable */
+    })
+  })
+}

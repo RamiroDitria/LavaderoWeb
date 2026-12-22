@@ -35,4 +35,7 @@ export interface NuevoIngresoInput {
 export interface Contadores {
   autosIngresadosHoy: number
   serviciosRealizadosHoy: number
+  efectivoHoy: number
+  transferenciaHoy: number
+  facturadoHoy: number
 }

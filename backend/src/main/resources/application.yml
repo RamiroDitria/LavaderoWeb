@@ -14,3 +14,30 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Detrás de nginx/Caddy con HTTPS, para que Spring sepa el esquema y host reales.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        # En producción (HTTPS) poner COOKIE_SECURE=true: la sesión no viaja por HTTP plano.
+        secure: ${COOKIE_SECURE:false}
+        same-site: lax
+
+# Usuario inicial que se crea solo si la base está vacía (primer arranque).
+# En producción hay que pasar ADMIN_PASSWORD por entorno sí o sí.
+seed:
+  admin-usuario: ${ADMIN_USUARIO:admin}
+  admin-password: ${ADMIN_PASSWORD:admin123}
+  lavadero: ${LAVADERO_NOMBRE:Lavadero Demo}
+
+# Avisos por WhatsApp. Las credenciales son por lavadero (pantalla de Configuración);
+# acá solo va lo que es igual para todos.
+whatsapp:
+  api-url: ${WHATSAPP_API_URL:https://graph.facebook.com/v21.0}
+  timeout-ms: 5000
+
+notificaciones:
+  max-intentos: 5
+  # Cada cuánto se reintentan los avisos que quedaron pendientes.
+  reintento-ms: 300000

@@ -21,7 +21,7 @@ Al abrir una sesión nueva en esta carpeta, decile a Claude: **"Leé PLAN.md y s
 archivo se va actualizando a medida que se completa cada paso (marcando el checkbox y agregando
 la fecha), así una sesión nueva sabe exactamente dónde está parado el proyecto.
 
-**Última actualización:** 21/12/2026.
+**Última actualización:** 22/12/2026.
 
 ## Estado actual
 
@@ -33,7 +33,16 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
 - [x] **Paso 4: tablero** (21/12/2026). 3 columnas (en espera/en lavado/listo), contadores del día,
   SSE en vivo, animación de fondo (MotionSites, preview sin plan pago). Ver "Paso a paso" más abajo.
 - [x] **Paso 5: historial, sugerencias y usuarios** (21/12/2026). Ver "Paso a paso" más abajo.
-- [ ] Paso 6 en adelante: ver "Paso a paso" más abajo.
+- [x] **Paso 6: reportes** (22/12/2026). Vista previa, PDF, mail y automáticos por lavadero.
+- [x] **Paso 7: QR propio** (22/12/2026). Formulario público en `/r/<slug>`.
+- [x] **Paso 8: WhatsApp** (22/12/2026). Credenciales por lavadero; simula si no están cargadas.
+- [x] **Paso 9: vista del dueño en el celular** (22/12/2026). Mobile-first + PWA instalable.
+- [x] **Paso 10: importador del escritorio** (22/12/2026). Lee la base H2, con modo simulación.
+- [x] **Paso 11: publicarla** (22/12/2026). Docker/compose/nginx y backups listos; **falta
+  ejecutar el despliegue** en un servidor real.
+
+**Etapa 1 completa en código.** Lo que falta para que esté 100% operativa (credenciales, QA en
+dispositivos reales, despliegue) está detallado en `ESTADO.md`.
 
 ## Decisiones de estructura (fijas antes de seguir)
 
@@ -150,36 +159,51 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
     (Dueño/Encargado/Empleado) tal cual estaban, sin renombrar ni sacar ninguno (confirmado con
     el usuario).
 
-- [ ] **6. Reportes.**
+- [x] **6. Reportes.** (22/12/2026)
   - Puerto de `reportes/` (`ReporteService`, `ReportePdf`, `ReporteMailer`,
     `ReporteAutomaticoService`): vista previa, descarga en PDF, envío por mail.
-  - Reporte diario y semanal automáticos, con su scheduler, recorriendo **todos los lavaderos**
-    (cada uno con su propio horario/mail de configuración, no uno fijo global como en el
-    escritorio).
+  - Reporte diario y semanal automáticos: un `@Scheduled` cada hora recorre los lavaderos cuya
+    hora de cierre configurada es la hora actual. Cada lavadero tiene su mail y su horario
+    (`config_reportes`); el SMTP es uno solo de la plataforma.
+  - Sin carpeta local de PDFs (el escritorio los guardaba en disco): se generan on-demand y se
+    adjuntan al mail. Se persiste el registro del envío, no el archivo.
 
-- [ ] **7. QR propio.**
-  - Un formulario público por lavadero (`/r/<nombre-del-lavadero>`), sin Google Sheets ni Apps
-    Script: el auto cae directo en el tablero del lavadero correspondiente.
-  - Reemplaza completamente `sheets/` del escritorio (no se porta esa lógica).
+- [x] **7. QR propio.** (22/12/2026)
+  - Formulario público en `/r/<slug>`, sin Google Sheets ni Apps Script: el auto cae directo en
+    el tablero del lavadero, marcado con `origen = QR`.
+  - El QR se genera en el backend (`GET /api/lavadero/qr.png`) listo para imprimir.
+  - El cliente elige sus servicios y ve el precio antes de confirmar (en el escritorio el QR
+    entraba sin servicios y los cargaba el empleado después).
 
-- [ ] **8. WhatsApp.**
-  - Puerto de `notificaciones/` (`WhatsAppClient`, `NotificacionService`,
-    `ReintentoScheduler`), con la configuración (token, phone-number-id) ahora por lavadero, en
-    una pantalla de Configuración en vez de un `application.yml` local.
+- [x] **8. WhatsApp.** (22/12/2026)
+  - Puerto de `notificaciones/` (`WhatsAppClient`, `NotificacionService`, `ReintentoScheduler`),
+    con token y phone-number-id por lavadero en la pantalla de Configuración.
+  - Se dispara al pasar una orden a LISTO. Si no hay credenciales, el envío se simula y queda
+    registrado; si falla, se reintenta cada 5 minutos sin frenar la orden.
+  - El token nunca vuelve al frontend: solo se informa si hay uno cargado.
 
-- [ ] **9. Vista del dueño en el celular.**
-  - Resumen del día (autos, facturado, efectivo/transferencia), tablero en vivo y reportes.
-  - Pensada primero para pantalla de celular (mobile-first), ya que es lo que va a usar el dueño.
-  - PWA instalable (manifest + ícono; service worker simple, sin soporte offline todavía — eso es
-    Etapa 3).
+- [x] **9. Vista del dueño en el celular.** (22/12/2026)
+  - Resumen del día en el tablero: facturado, autos ingresados, servicios realizados, efectivo y
+    transferencia.
+  - En celular la barra lateral se reemplaza por un encabezado + barra inferior de navegación.
+  - PWA instalable (manifest + íconos + service worker que cachea el cascarón). El service worker
+    **no cachea `/api`** a propósito: mostrar un tablero viejo sería peor que no abrir. Offline
+    real sigue siendo Etapa 3.
 
-- [ ] **10. Importador de datos del lavadero actual.**
-  - Script/endpoint que lee la base H2 de `Lavadero-de-autos` y carga clientes, vehículos,
-    servicios e historial acá, bajo el lavadero correspondiente.
+- [x] **10. Importador de datos del lavadero actual.** (22/12/2026)
+  - `POST /api/importador` lee la base H2 del escritorio (solo lectura) y carga clientes,
+    vehículos, servicios con precios e historial de órdenes en el lavadero de la sesión.
+  - Arranca siempre en **modo simulación**: muestra qué entraría sin escribir nada.
+  - Idempotente por clave natural (teléfono / patente / nombre de servicio). No trae usuarios,
+    notificaciones ni sugerencias viejas.
 
-- [ ] **11. Publicarla.**
-  - Servidor (a definir: VPS, Railway, Render, etc.), Postgres con backups automáticos, dominio
-    con HTTPS.
+- [x] **11. Publicarla.** (22/12/2026) — *artefactos listos, despliegue pendiente de ejecutar*
+  - `backend/Dockerfile` (multi-stage, usuario sin privilegios), `frontend/Dockerfile` + nginx
+    (SPA, proxy a /api con SSE sin buffer, cache correcto del service worker).
+  - `docker-compose.prod.yml`: Postgres sin puerto expuesto, backend, frontend y un contenedor de
+    backup que hace `pg_dump` diario con retención de 14 días.
+  - `.env.example` con todo lo que hay que completar. Cookie de sesión `Secure` vía `COOKIE_SECURE`.
+  - **Falta**: contratar el servidor, apuntar el dominio y poner HTTPS delante. Ver `ESTADO.md`.
 
 ## Etapa 2 y 3
 
