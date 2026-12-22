@@ -4,6 +4,7 @@ export type EstadoOrden = 'EN_ESPERA' | 'LAVANDO' | 'LISTO' | 'COBRADO_RETIRADO'
 export type MedioPago = 'EFECTIVO' | 'TRANSFERENCIA'
 
 export interface ServicioAplicado {
+  servicioId: number
   nombre: string
   precio: number
 }
@@ -15,6 +16,8 @@ export interface Orden {
   clienteNombre: string
   estado: EstadoOrden
   fechaIngreso: string
+  fechaCobro: string | null
+  medioPago: MedioPago | null
   servicios: ServicioAplicado[]
   total: number
 }

@@ -59,3 +59,20 @@ export function useCobrarOrden() {
     onSuccess: invalidar,
   })
 }
+
+export function useModificarServicios() {
+  const invalidar = useInvalidarOrdenes()
+  return useMutation({
+    mutationFn: ({ id, servicioIds }: { id: number; servicioIds: number[] }) =>
+      api<Orden>(`/ordenes/${id}/servicios`, { method: 'PUT', body: JSON.stringify({ servicioIds }) }),
+    onSuccess: invalidar,
+  })
+}
+
+export function useEliminarOrden() {
+  const invalidar = useInvalidarOrdenes()
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/ordenes/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidar,
+  })
+}

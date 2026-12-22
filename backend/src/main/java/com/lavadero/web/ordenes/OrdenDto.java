@@ -12,6 +12,8 @@ public record OrdenDto(
         String clienteNombre,
         EstadoOrdenLavado estado,
         LocalDateTime fechaIngreso,
+        LocalDateTime fechaCobro,
+        MedioPago medioPago,
         List<ServicioAplicadoDto> servicios,
         BigDecimal total) {
 }

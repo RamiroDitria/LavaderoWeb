@@ -1,11 +1,14 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../features/auth/useAuth'
+import { usePendientes } from '../features/sugerencias/useSugerencias'
 
 const enlaceClase = ({ isActive }: { isActive: boolean }) =>
   `rounded px-3 py-1.5 text-sm ${isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`
 
 export function Layout() {
   const { usuario, logout } = useAuth()
+  const puedeGestionar = usuario?.rol === 'DUENO' || usuario?.rol === 'ENCARGADO'
+  const { data: pendientes } = usePendientes(puedeGestionar)
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -24,6 +27,24 @@ export function Layout() {
             <NavLink to="/servicios" className={enlaceClase}>
               Servicios
             </NavLink>
+            {puedeGestionar && (
+              <>
+                <NavLink to="/historial" className={enlaceClase}>
+                  Historial
+                </NavLink>
+                <NavLink to="/usuarios" className={enlaceClase}>
+                  Usuarios
+                </NavLink>
+                <NavLink to="/sugerencias" className={enlaceClase}>
+                  Sugerencias
+                  {!!pendientes?.length && (
+                    <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-xs text-white">
+                      {pendientes.length}
+                    </span>
+                  )}
+                </NavLink>
+              </>
+            )}
           </nav>
         </div>
         <button

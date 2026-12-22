@@ -12,4 +12,10 @@ public interface OrdenLavadoRepository extends JpaRepository<OrdenLavado, Long> 
     long countByLavaderoIdAndFechaIngresoGreaterThanEqual(Long lavaderoId, LocalDateTime desde);
 
     long countByLavaderoIdAndFechaCobroGreaterThanEqual(Long lavaderoId, LocalDateTime desde);
+
+    List<OrdenLavado> findByLavaderoIdAndFechaIngresoGreaterThanEqualAndFechaIngresoLessThanOrderByFechaIngresoDesc(
+            Long lavaderoId, LocalDateTime desde, LocalDateTime hasta);
+
+    List<OrdenLavado> findByLavaderoIdAndVehiculoIdAndFechaIngresoGreaterThanEqualAndFechaIngresoLessThanOrderByFechaIngresoDesc(
+            Long lavaderoId, Long vehiculoId, LocalDateTime desde, LocalDateTime hasta);
 }

@@ -32,7 +32,8 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
   paso" más abajo.
 - [x] **Paso 4: tablero** (21/12/2026). 3 columnas (en espera/en lavado/listo), contadores del día,
   SSE en vivo, animación de fondo (MotionSites, preview sin plan pago). Ver "Paso a paso" más abajo.
-- [ ] Paso 5 en adelante: ver "Paso a paso" más abajo.
+- [x] **Paso 5: historial, sugerencias y usuarios** (21/12/2026). Ver "Paso a paso" más abajo.
+- [ ] Paso 6 en adelante: ver "Paso a paso" más abajo.
 
 ## Decisiones de estructura (fijas antes de seguir)
 
@@ -136,11 +137,18 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
     servicios) — es la herramienta de trabajo diario.
   - Test de aislamiento.
 
-- [ ] **5. Historial, sugerencias y usuarios.**
-  - Historial de órdenes filtrable por fecha y patente (puerto de la pantalla de escritorio
-    equivalente).
-  - Sugerencias (`SugerenciaOrden`, `TipoSugerencia`, `EstadoSugerencia`).
-  - ABM de usuarios (alta, roles, baja), solo visible para Encargado/Dueño.
+- [x] **5. Historial, sugerencias y usuarios.** (21/12/2026)
+  - Historial de órdenes filtrable por fecha y patente, solo Dueño/Encargado (igual que el
+    escritorio, donde era exclusivo del Encargado).
+  - Sugerencias (`SugerenciaOrden`, `TipoSugerencia`, `EstadoSugerencia`): a partir de este paso
+    **modificar servicios de una orden y eliminarla** quedan restringidos a Dueño/Encargado; el
+    Empleado (que antes podía operar todo el tablero) ahora deja una sugerencia con motivo para
+    esas dos acciones, que el Dueño/Encargado aplica o descarta. El resto del tablero (ingreso,
+    iniciar, finalizar, cobrar) sigue abierto a los tres roles.
+  - ABM de usuarios (alta, roles, baja = desactivar), solo visible para Encargado/Dueño. No se
+    puede auto-desactivar ni desactivar al último Dueño activo. Se mantienen los 3 roles
+    (Dueño/Encargado/Empleado) tal cual estaban, sin renombrar ni sacar ninguno (confirmado con
+    el usuario).
 
 - [ ] **6. Reportes.**
   - Puerto de `reportes/` (`ReporteService`, `ReportePdf`, `ReporteMailer`,

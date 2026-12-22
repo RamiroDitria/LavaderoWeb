@@ -1,5 +1,6 @@
 package com.lavadero.web.ordenes;
 
+import com.lavadero.web.auth.RolUsuario;
 import com.lavadero.web.clientes.Cliente;
 import com.lavadero.web.clientes.ClienteService;
 import com.lavadero.web.common.ServiceException;
@@ -12,13 +13,14 @@ import com.lavadero.web.vehiculos.VehiculoService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Flujo de una orden de trabajo, recortado del escritorio para este paso (sin WhatsApp,
- * sugerencias, historial ni ingreso por QR — eso llega en pasos posteriores del PLAN.md):
+ * Flujo de una orden de trabajo, recortado del escritorio (sin WhatsApp ni ingreso por QR — eso
+ * llega en pasos posteriores del PLAN.md):
  * <ol>
  *   <li>Llega un auto: se registra la patente (si no existe se da de alta cliente + vehículo) con
  *       sus servicios → EN_ESPERA.</li>
@@ -39,6 +41,7 @@ public class OrdenLavadoService {
     private final ClienteService clienteService;
     private final ServicioService servicioService;
     private final ServicioRepository servicioRepository;
+    private final SugerenciaOrdenRepository sugerenciaRepository;
     private final TenantContext tenantContext;
     private final OrdenEventBroadcaster broadcaster;
 
@@ -131,6 +134,78 @@ public class OrdenLavadoService {
         return aDto(orden);
     }
 
+    /**
+     * El dueño/encargado cambia los servicios de una orden que todavía no se cobró (los precios
+     * se recalculan con la lista actual). Resuelve las sugerencias de modificación pendientes.
+     */
+    @Transactional
+    public OrdenDto modificarServicios(Long ordenId, List<Long> servicioIds) {
+        tenantContext.requerirRol(RolUsuario.DUENO, RolUsuario.ENCARGADO);
+        if (servicioIds == null || servicioIds.isEmpty()) {
+            throw ServiceException.reglaNegocio("SIN_SERVICIOS", "Hay que elegir al menos un servicio");
+        }
+        OrdenLavado orden = obtenerEntidad(ordenId);
+        if (orden.getEstado() == EstadoOrdenLavado.COBRADO_RETIRADO) {
+            throw ServiceException.conflicto("ORDEN_CERRADA", "No se puede modificar una orden ya cobrada");
+        }
+        Vehiculo vehiculo = vehiculoService.obtener(orden.getVehiculoId());
+        asignarServicios(orden, vehiculo, servicioIds);
+        resolverSugerencias(orden, TipoSugerencia.MODIFICACION);
+        ordenRepository.save(orden);
+        broadcaster.emitir(orden.getLavaderoId());
+        return aDto(orden, vehiculo);
+    }
+
+    /** El dueño/encargado elimina una orden (por ejemplo, cargada por error). */
+    @Transactional
+    public void eliminar(Long ordenId) {
+        tenantContext.requerirRol(RolUsuario.DUENO, RolUsuario.ENCARGADO);
+        OrdenLavado orden = obtenerEntidad(ordenId);
+        Long lavaderoId = orden.getLavaderoId();
+        sugerenciaRepository.deleteAll(sugerenciaRepository.findByOrdenId(ordenId));
+        ordenRepository.delete(orden);
+        broadcaster.emitir(lavaderoId);
+    }
+
+    private void resolverSugerencias(OrdenLavado orden, TipoSugerencia tipo) {
+        String resolutor = tenantContext.username();
+        LocalDateTime ahora = LocalDateTime.now();
+        sugerenciaRepository.findByOrdenIdAndEstado(orden.getId(), EstadoSugerencia.PENDIENTE).stream()
+                .filter(s -> s.getTipo() == tipo)
+                .forEach(s -> {
+                    s.setEstado(EstadoSugerencia.APLICADA);
+                    s.setResueltoPor(resolutor);
+                    s.setFechaResolucion(ahora);
+                });
+    }
+
+    /** Historial de órdenes por fecha de ingreso y, opcionalmente, patente (solo dueño/encargado). */
+    public List<OrdenDto> historial(LocalDate desde, LocalDate hasta, String patente) {
+        tenantContext.requerirRol(RolUsuario.DUENO, RolUsuario.ENCARGADO);
+        if (desde == null || hasta == null) {
+            throw ServiceException.reglaNegocio("FECHAS_INCOMPLETAS", "Elegí las dos fechas");
+        }
+        if (hasta.isBefore(desde)) {
+            throw ServiceException.reglaNegocio("FECHAS_INVERTIDAS", "La fecha 'desde' es posterior a la fecha 'hasta'");
+        }
+        Long lavaderoId = tenantContext.lavaderoId();
+        LocalDateTime inicio = desde.atStartOfDay();
+        LocalDateTime fin = hasta.plusDays(1).atStartOfDay();
+        List<OrdenLavado> ordenes;
+        if (patente != null && !patente.isBlank()) {
+            Optional<Vehiculo> vehiculo = vehiculoService.buscarPorPatente(patente);
+            if (vehiculo.isEmpty()) {
+                return List.of();
+            }
+            ordenes = ordenRepository.findByLavaderoIdAndVehiculoIdAndFechaIngresoGreaterThanEqualAndFechaIngresoLessThanOrderByFechaIngresoDesc(
+                    lavaderoId, vehiculo.get().getId(), inicio, fin);
+        } else {
+            ordenes = ordenRepository.findByLavaderoIdAndFechaIngresoGreaterThanEqualAndFechaIngresoLessThanOrderByFechaIngresoDesc(
+                    lavaderoId, inicio, fin);
+        }
+        return ordenes.stream().map(this::aDto).toList();
+    }
+
     public List<OrdenDto> tablero() {
         return ordenRepository.findByLavaderoIdAndEstadoInOrderByFechaIngresoAsc(tenantContext.lavaderoId(), ESTADOS_TABLERO)
                 .stream()
@@ -146,7 +221,7 @@ public class OrdenLavadoService {
         return new ContadoresDto(autosIngresadosHoy, serviciosRealizadosHoy);
     }
 
-    private OrdenLavado obtenerEntidad(Long id) {
+    OrdenLavado obtenerEntidad(Long id) {
         OrdenLavado orden = ordenRepository.findById(id)
                 .orElseThrow(() -> ServiceException.noEncontrado("ORDEN_NO_ENCONTRADA", "No existe la orden " + id));
         if (!orden.getLavaderoId().equals(tenantContext.lavaderoId())) {
@@ -162,10 +237,11 @@ public class OrdenLavadoService {
     private OrdenDto aDto(OrdenLavado orden, Vehiculo vehiculo) {
         Cliente cliente = clienteService.obtener(vehiculo.getClienteId());
         List<ServicioAplicadoDto> servicios = orden.getServicios().stream()
-                .map(item -> new ServicioAplicadoDto(nombreServicio(item.getServicioId()), item.getPrecioAplicado()))
+                .map(item -> new ServicioAplicadoDto(item.getServicioId(), nombreServicio(item.getServicioId()), item.getPrecioAplicado()))
                 .toList();
         return new OrdenDto(orden.getId(), vehiculo.getPatente(), vehiculo.getTipo(), cliente.getNombreCompleto(),
-                orden.getEstado(), orden.getFechaIngreso(), servicios, orden.total());
+                orden.getEstado(), orden.getFechaIngreso(), orden.getFechaCobro(), orden.getMedioPago(),
+                servicios, orden.total());
     }
 
     private String nombreServicio(Long servicioId) {

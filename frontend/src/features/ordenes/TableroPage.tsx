@@ -1,8 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../lib/api'
+import { useAuth } from '../auth/useAuth'
 import { useServicios } from '../servicios/useServicios'
 import type { Servicio, TipoVehiculo } from '../servicios/types'
-import { useCobrarOrden, useContadores, useCrearOrden, useFinalizarLavado, useIniciarLavado, useTablero } from './useOrdenes'
+import type { TipoSugerencia } from '../sugerencias/types'
+import { useSugerir } from '../sugerencias/useSugerencias'
+import {
+  useCobrarOrden,
+  useContadores,
+  useCrearOrden,
+  useEliminarOrden,
+  useFinalizarLavado,
+  useIniciarLavado,
+  useModificarServicios,
+  useTablero,
+} from './useOrdenes'
 import { useOrdenesEventos } from './useOrdenesEventos'
 import type { EstadoOrden, MedioPago, NuevoIngresoInput, Orden } from './types'
 
@@ -16,6 +28,8 @@ const COLUMNAS: { estado: EstadoOrden; titulo: string }[] = [
 
 export function TableroPage() {
   useOrdenesEventos()
+  const { usuario } = useAuth()
+  const puedeGestionar = usuario?.rol === 'DUENO' || usuario?.rol === 'ENCARGADO'
   const { data: ordenes, isLoading } = useTablero()
   const { data: contadores } = useContadores()
   const { data: servicios } = useServicios()
@@ -23,11 +37,18 @@ export function TableroPage() {
   const finalizar = useFinalizarLavado()
   const cobrar = useCobrarOrden()
   const crear = useCrearOrden()
+  const modificarServicios = useModificarServicios()
+  const eliminar = useEliminarOrden()
+  const sugerir = useSugerir()
 
   const [mostrarForm, setMostrarForm] = useState(false)
   const [cobrandoId, setCobrandoId] = useState<number | null>(null)
+  const [editandoId, setEditandoId] = useState<number | null>(null)
+  const [eliminandoId, setEliminandoId] = useState<number | null>(null)
+  const [sugiriendo, setSugiriendo] = useState<{ ordenId: number; tipo: TipoSugerencia } | null>(null)
 
   const serviciosActivos = (servicios ?? []).filter((s) => s.activo)
+  const ordenEditando = ordenes?.find((o) => o.id === editandoId) ?? null
 
   function ordenesDe(estado: EstadoOrden) {
     return (ordenes ?? []).filter((o) => o.estado === estado)
@@ -79,9 +100,13 @@ export function TableroPage() {
                   <TarjetaOrden
                     key={orden.id}
                     orden={orden}
+                    puedeGestionar={puedeGestionar}
                     onIniciar={() => iniciar.mutate(orden.id)}
                     onFinalizar={() => finalizar.mutate(orden.id)}
                     onCobrar={() => setCobrandoId(orden.id)}
+                    onEditarServicios={() => setEditandoId(orden.id)}
+                    onEliminar={() => setEliminandoId(orden.id)}
+                    onSugerir={(tipo) => setSugiriendo({ ordenId: orden.id, tipo })}
                   />
                 ))}
                 {ordenesDe(estado).length === 0 && <p className="text-sm text-slate-400">Sin autos</p>}
@@ -111,20 +136,63 @@ export function TableroPage() {
           }}
         />
       )}
+
+      {ordenEditando && (
+        <EditarServiciosModal
+          servicios={serviciosActivos}
+          servicioIdsIniciales={ordenEditando.servicios.map((s) => s.servicioId)}
+          onCancelar={() => setEditandoId(null)}
+          onConfirmar={async (servicioIds) => {
+            await modificarServicios.mutateAsync({ id: ordenEditando.id, servicioIds })
+            setEditandoId(null)
+          }}
+        />
+      )}
+
+      {eliminandoId != null && (
+        <ConfirmarModal
+          titulo="Eliminar orden"
+          mensaje="¿Seguro que querés eliminar esta orden? No se puede deshacer."
+          onCancelar={() => setEliminandoId(null)}
+          onConfirmar={async () => {
+            await eliminar.mutateAsync(eliminandoId)
+            setEliminandoId(null)
+          }}
+        />
+      )}
+
+      {sugiriendo && (
+        <SugerirModal
+          tipo={sugiriendo.tipo}
+          onCancelar={() => setSugiriendo(null)}
+          onConfirmar={async (motivo) => {
+            await sugerir.mutateAsync({ ordenId: sugiriendo.ordenId, tipo: sugiriendo.tipo, motivo })
+            setSugiriendo(null)
+          }}
+        />
+      )}
     </div>
   )
 }
 
 function TarjetaOrden({
   orden,
+  puedeGestionar,
   onIniciar,
   onFinalizar,
   onCobrar,
+  onEditarServicios,
+  onEliminar,
+  onSugerir,
 }: {
   orden: Orden
+  puedeGestionar: boolean
   onIniciar: () => void
   onFinalizar: () => void
   onCobrar: () => void
+  onEditarServicios: () => void
+  onEliminar: () => void
+  onSugerir: (tipo: TipoSugerencia) => void
 }) {
   return (
     <div className="rounded border border-slate-200 p-3">
@@ -133,8 +201,8 @@ function TarjetaOrden({
         <span className="text-sm text-slate-500">{orden.clienteNombre}</span>
       </div>
       <ul className="mt-1 text-sm text-slate-600">
-        {orden.servicios.map((servicio, indice) => (
-          <li key={indice}>
+        {orden.servicios.map((servicio) => (
+          <li key={servicio.servicioId}>
             {servicio.nombre} — ${servicio.precio}
           </li>
         ))}
@@ -155,6 +223,27 @@ function TarjetaOrden({
           <button onClick={onCobrar} className="rounded bg-green-700 px-2 py-1 text-xs text-white">
             Cobrar y entregar
           </button>
+        )}
+      </div>
+      <div className="mt-2 flex gap-3 border-t border-slate-100 pt-2 text-xs">
+        {puedeGestionar ? (
+          <>
+            <button onClick={onEditarServicios} className="text-slate-500 underline">
+              Editar servicios
+            </button>
+            <button onClick={onEliminar} className="text-red-600 underline">
+              Eliminar
+            </button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => onSugerir('MODIFICACION')} className="text-slate-500 underline">
+              Sugerir cambio
+            </button>
+            <button onClick={() => onSugerir('ELIMINACION')} className="text-red-600 underline">
+              Sugerir eliminar
+            </button>
+          </>
         )}
       </div>
     </div>
@@ -320,6 +409,171 @@ function CobrarModal({
             className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50"
           >
             Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function EditarServiciosModal({
+  servicios,
+  servicioIdsIniciales,
+  onCancelar,
+  onConfirmar,
+}: {
+  servicios: Servicio[]
+  servicioIdsIniciales: number[]
+  onCancelar: () => void
+  onConfirmar: (servicioIds: number[]) => Promise<void>
+}) {
+  const [servicioIds, setServicioIds] = useState<number[]>(servicioIdsIniciales)
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  function toggleServicio(id: number) {
+    setServicioIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]))
+  }
+
+  async function handleConfirmar() {
+    setError(null)
+    setEnviando(true)
+    try {
+      await onConfirmar(servicioIds)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudieron guardar los servicios')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6">
+        <h2 className="font-semibold text-slate-900">Editar servicios</h2>
+        <div className="space-y-1">
+          {servicios.map((servicio) => (
+            <label key={servicio.id} className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={servicioIds.includes(servicio.id)}
+                onChange={() => toggleServicio(servicio.id)}
+              />
+              {servicio.nombre}
+            </label>
+          ))}
+        </div>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+            Cancelar
+          </button>
+          <button
+            onClick={handleConfirmar}
+            disabled={enviando}
+            className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
+          >
+            Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ConfirmarModal({
+  titulo,
+  mensaje,
+  onCancelar,
+  onConfirmar,
+}: {
+  titulo: string
+  mensaje: string
+  onCancelar: () => void
+  onConfirmar: () => Promise<void>
+}) {
+  const [enviando, setEnviando] = useState(false)
+
+  async function handleConfirmar() {
+    setEnviando(true)
+    try {
+      await onConfirmar()
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-xs space-y-3 rounded-lg bg-white p-6">
+        <h2 className="font-semibold text-slate-900">{titulo}</h2>
+        <p className="text-sm text-slate-600">{mensaje}</p>
+        <div className="flex justify-end gap-2">
+          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+            Cancelar
+          </button>
+          <button
+            onClick={handleConfirmar}
+            disabled={enviando}
+            className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50"
+          >
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SugerirModal({
+  tipo,
+  onCancelar,
+  onConfirmar,
+}: {
+  tipo: TipoSugerencia
+  onCancelar: () => void
+  onConfirmar: (motivo: string) => Promise<void>
+}) {
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  async function handleConfirmar() {
+    setError(null)
+    setEnviando(true)
+    try {
+      await onConfirmar(motivo)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo enviar la sugerencia')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6">
+        <h2 className="font-semibold text-slate-900">
+          {tipo === 'MODIFICACION' ? 'Sugerir cambio' : 'Sugerir eliminar'}
+        </h2>
+        <textarea
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          placeholder="Contá qué hay que cambiar o por qué eliminarla"
+          rows={3}
+          className="w-full rounded border border-slate-300 px-3 py-2"
+        />
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+            Cancelar
+          </button>
+          <button
+            onClick={handleConfirmar}
+            disabled={enviando}
+            className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
+          >
+            Enviar
           </button>
         </div>
       </div>
