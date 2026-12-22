@@ -30,7 +30,9 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
   cuenta de Google). Ver "Paso a paso" más abajo.
 - [x] **Paso 3: servicios y precios** (21/12/2026). Solo el Dueño gestiona servicios. Ver "Paso a
   paso" más abajo.
-- [ ] Paso 4 en adelante: ver "Paso a paso" más abajo.
+- [x] **Paso 4: tablero** (21/12/2026). 3 columnas (en espera/en lavado/listo), contadores del día,
+  SSE en vivo, animación de fondo (MotionSites, preview sin plan pago). Ver "Paso a paso" más abajo.
+- [ ] Paso 5 en adelante: ver "Paso a paso" más abajo.
 
 ## Decisiones de estructura (fijas antes de seguir)
 
@@ -114,13 +116,24 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
     solo listan, para poder asignar servicios a una orden en el Paso 4.
   - Test de aislamiento.
 
-- [ ] **4. Tablero.**
+- [x] **4. Tablero.** (21/12/2026)
   - Puerto de `ordenes/` (`OrdenLavado`, `EstadoOrdenLavado`, `MedioPago`) y `vehiculos/`,
     `clientes/`.
-  - Alta de auto (cliente + vehículo, nuevo o existente), cambio de estado (en espera → lavando →
-    listo → cobrado), cobro (efectivo/transferencia).
+  - Es ahora la pantalla de inicio (`/`), reemplaza el placeholder del Paso 1. 3 columnas en vez
+    de 4 (en espera → en lavado → listo para entregar); al cobrar, el auto **sale del tablero**
+    en vez de mostrarse en una cuarta columna de "cobrado". Alta de auto (cliente + vehículo,
+    nuevo o existente), cambio de estado, cobro (efectivo/transferencia) obligatorio al salir de
+    "listo" (para no perder el dato de cara a reportes, Paso 6). Sin WhatsApp, sugerencias,
+    historial ni ingreso por QR todavía (quedan para sus pasos correspondientes).
+  - Contadores arriba: autos ingresados hoy, servicios realizados hoy (= órdenes cobradas hoy).
   - Actualización en vivo con Server-Sent Events: cuando alguien cambia un estado, los demás que
-    tienen el tablero abierto lo ven sin refrescar.
+    tienen el tablero abierto lo ven sin refrescar. Verificado a mano con dos pestañas.
+  - Animación de fondo con MotionSites (`list_backgrounds`, sin plan de Studio ni membresía
+    activos): es un video de **preview** público (con marca de agua), no el asset final —
+    `get_background_video` devuelve `plan_required` sin plan pago. Si se quiere la versión limpia
+    hay que contratar un plan en motionsites.ai y cambiar la URL en `TableroPage.tsx`.
+  - Cualquier usuario autenticado puede operar el tablero (no solo Dueño, a diferencia del ABM de
+    servicios) — es la herramienta de trabajo diario.
   - Test de aislamiento.
 
 - [ ] **5. Historial, sugerencias y usuarios.**

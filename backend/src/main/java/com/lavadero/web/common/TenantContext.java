@@ -34,6 +34,10 @@ public class TenantContext {
         return principalActual().getUsuarioId();
     }
 
+    public String username() {
+        return principalActual().getUsername();
+    }
+
     public RolUsuario rol() {
         return principalActual().getRol();
     }
