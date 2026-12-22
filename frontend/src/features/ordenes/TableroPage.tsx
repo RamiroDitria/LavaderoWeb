@@ -1,4 +1,11 @@
 import { useState, type FormEvent } from 'react'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Input, Select, Textarea } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
+import { Skeleton } from '../../components/ui/Skeleton'
+import { CarIcon, PencilIcon, PlusIcon, TrashIcon } from '../../components/ui/icons'
 import { ApiError } from '../../lib/api'
 import { useAuth } from '../auth/useAuth'
 import { useServicios } from '../servicios/useServicios'
@@ -17,14 +24,17 @@ import {
 } from './useOrdenes'
 import { useOrdenesEventos } from './useOrdenesEventos'
 import type { EstadoOrden, MedioPago, NuevoIngresoInput, Orden } from './types'
+import { HERO_VIDEO_URL } from './video'
 
-const HERO_VIDEO_URL = 'https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev/avideo%20preview/n8zmeda5hr.mp4'
-
-const COLUMNAS: { estado: EstadoOrden; titulo: string }[] = [
-  { estado: 'EN_ESPERA', titulo: 'En espera' },
-  { estado: 'LAVANDO', titulo: 'En lavado' },
-  { estado: 'LISTO', titulo: 'Listo para entregar' },
+const COLUMNAS: { estado: EstadoOrden; titulo: string; acento: string; punto: string }[] = [
+  { estado: 'EN_ESPERA', titulo: 'En espera', acento: 'bg-amber-400', punto: 'bg-amber-400' },
+  { estado: 'LAVANDO', titulo: 'En lavado', acento: 'bg-sky-400', punto: 'bg-sky-400' },
+  { estado: 'LISTO', titulo: 'Listo para entregar', acento: 'bg-emerald-400', punto: 'bg-emerald-400' },
 ]
+
+function formatearPrecio(valor: number) {
+  return `$${valor.toLocaleString('es-AR')}`
+}
 
 export function TableroPage() {
   useOrdenesEventos()
@@ -56,63 +66,81 @@ export function TableroPage() {
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-lg">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 h-full w-full object-cover"
-          src={HERO_VIDEO_URL}
-        />
-        <div className="absolute inset-0 bg-slate-900/60" />
-        <div className="relative flex flex-wrap gap-8 px-6 py-8 text-white">
-          <div>
-            <p className="text-sm uppercase tracking-wide text-slate-300">Autos ingresados hoy</p>
-            <p className="text-3xl font-bold">{contadores?.autosIngresadosHoy ?? '—'}</p>
+      <div className="relative overflow-hidden rounded-2xl">
+        <video autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" src={HERO_VIDEO_URL} />
+        <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/95 via-zinc-900/80 to-indigo-900/50" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6 px-7 py-8">
+          <div className="flex flex-wrap gap-10">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-widest text-white/50">Autos ingresados hoy</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight text-white tabular-nums">
+                {contadores?.autosIngresadosHoy ?? '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-widest text-white/50">Servicios realizados hoy</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight text-white tabular-nums">
+                {contadores?.serviciosRealizadosHoy ?? '—'}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm uppercase tracking-wide text-slate-300">Servicios realizados hoy</p>
-            <p className="text-3xl font-bold">{contadores?.serviciosRealizadosHoy ?? '—'}</p>
-          </div>
+          <Button onClick={() => setMostrarForm(true)}>
+            <PlusIcon className="h-4 w-4" />
+            Nuevo ingreso
+          </Button>
         </div>
       </div>
 
       {isLoading ? (
-        <p className="text-slate-600">Cargando tablero...</p>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {COLUMNAS.map(({ estado, titulo }) => (
-            <div key={estado} className="rounded-lg border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-                <h2 className="font-semibold text-slate-900">{titulo}</h2>
-                {estado === 'EN_ESPERA' && (
-                  <button
-                    onClick={() => setMostrarForm(true)}
-                    className="rounded bg-slate-900 px-2 py-1 text-xs text-white"
-                  >
-                    + Nuevo ingreso
-                  </button>
-                )}
-              </div>
-              <div className="space-y-3 p-4">
-                {ordenesDe(estado).map((orden) => (
-                  <TarjetaOrden
-                    key={orden.id}
-                    orden={orden}
-                    puedeGestionar={puedeGestionar}
-                    onIniciar={() => iniciar.mutate(orden.id)}
-                    onFinalizar={() => finalizar.mutate(orden.id)}
-                    onCobrar={() => setCobrandoId(orden.id)}
-                    onEditarServicios={() => setEditandoId(orden.id)}
-                    onEliminar={() => setEliminandoId(orden.id)}
-                    onSugerir={(tipo) => setSugiriendo({ ordenId: orden.id, tipo })}
-                  />
-                ))}
-                {ordenesDe(estado).length === 0 && <p className="text-sm text-slate-400">Sin autos</p>}
-              </div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          {COLUMNAS.map(({ estado }) => (
+            <div key={estado} className="space-y-3 rounded-xl border border-zinc-200/80 bg-white p-5">
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
             </div>
           ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          {COLUMNAS.map(({ estado, titulo, acento, punto }) => {
+            const items = ordenesDe(estado)
+            return (
+              <div
+                key={estado}
+                className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm shadow-zinc-900/[0.03]"
+              >
+                <div className={`h-1 w-full ${acento}`} />
+                <div className="flex items-center justify-between px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${punto}`} />
+                    <h2 className="text-sm font-semibold tracking-tight text-zinc-900">{titulo}</h2>
+                  </div>
+                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-500 tabular-nums">
+                    {items.length}
+                  </span>
+                </div>
+                <div className="space-y-3 px-4 pb-4">
+                  {items.map((orden) => (
+                    <TarjetaOrden
+                      key={orden.id}
+                      orden={orden}
+                      puedeGestionar={puedeGestionar}
+                      onIniciar={() => iniciar.mutate(orden.id)}
+                      onFinalizar={() => finalizar.mutate(orden.id)}
+                      onCobrar={() => setCobrandoId(orden.id)}
+                      onEditarServicios={() => setEditandoId(orden.id)}
+                      onEliminar={() => setEliminandoId(orden.id)}
+                      onSugerir={(tipo) => setSugiriendo({ ordenId: orden.id, tipo })}
+                    />
+                  ))}
+                  {items.length === 0 && (
+                    <EmptyState icono={<CarIcon className="h-7 w-7" />} mensaje="Sin autos" />
+                  )}
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
 
@@ -195,54 +223,70 @@ function TarjetaOrden({
   onSugerir: (tipo: TipoSugerencia) => void
 }) {
   return (
-    <div className="rounded border border-slate-200 p-3">
-      <div className="flex items-center justify-between">
-        <span className="font-semibold text-slate-900">{orden.patente}</span>
-        <span className="text-sm text-slate-500">{orden.clienteNombre}</span>
+    <div className="group rounded-lg border border-zinc-200 bg-white p-3.5 transition-all duration-150 hover:border-zinc-300 hover:shadow-md hover:shadow-zinc-900/5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold tracking-tight text-zinc-900">{orden.patente}</p>
+          <p className="truncate text-xs text-zinc-500">{orden.clienteNombre}</p>
+        </div>
+        <Badge tono="neutral">{orden.tipoVehiculo}</Badge>
       </div>
-      <ul className="mt-1 text-sm text-slate-600">
+
+      <ul className="mt-3 space-y-0.5 border-t border-zinc-100 pt-2.5 text-xs text-zinc-500">
         {orden.servicios.map((servicio) => (
-          <li key={servicio.servicioId}>
-            {servicio.nombre} — ${servicio.precio}
+          <li key={servicio.servicioId} className="flex justify-between gap-2">
+            <span className="truncate">{servicio.nombre}</span>
+            <span className="shrink-0 tabular-nums">{formatearPrecio(servicio.precio)}</span>
           </li>
         ))}
       </ul>
-      <div className="mt-2 flex items-center justify-between">
-        <span className="font-semibold text-slate-900">${orden.total}</span>
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-zinc-900 tabular-nums">{formatearPrecio(orden.total)}</span>
         {orden.estado === 'EN_ESPERA' && (
-          <button onClick={onIniciar} className="rounded bg-slate-900 px-2 py-1 text-xs text-white">
+          <Button tamano="sm" onClick={onIniciar}>
             Empezar lavado
-          </button>
+          </Button>
         )}
         {orden.estado === 'LAVANDO' && (
-          <button onClick={onFinalizar} className="rounded bg-slate-900 px-2 py-1 text-xs text-white">
+          <Button tamano="sm" onClick={onFinalizar}>
             Terminar
-          </button>
+          </Button>
         )}
         {orden.estado === 'LISTO' && (
-          <button onClick={onCobrar} className="rounded bg-green-700 px-2 py-1 text-xs text-white">
+          <Button tamano="sm" variante="success" onClick={onCobrar}>
             Cobrar y entregar
-          </button>
+          </Button>
         )}
       </div>
-      <div className="mt-2 flex gap-3 border-t border-slate-100 pt-2 text-xs">
+
+      <div className="mt-2.5 flex gap-1 border-t border-zinc-100 pt-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
         {puedeGestionar ? (
           <>
-            <button onClick={onEditarServicios} className="text-slate-500 underline">
-              Editar servicios
-            </button>
-            <button onClick={onEliminar} className="text-red-600 underline">
+            <Button variante="ghost" tamano="sm" onClick={onEditarServicios}>
+              <PencilIcon className="h-3.5 w-3.5" />
+              Editar
+            </Button>
+            <Button variante="ghost" tamano="sm" onClick={onEliminar} className="hover:bg-red-50 hover:text-red-600">
+              <TrashIcon className="h-3.5 w-3.5" />
               Eliminar
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button onClick={() => onSugerir('MODIFICACION')} className="text-slate-500 underline">
+            <Button variante="ghost" tamano="sm" onClick={() => onSugerir('MODIFICACION')}>
+              <PencilIcon className="h-3.5 w-3.5" />
               Sugerir cambio
-            </button>
-            <button onClick={() => onSugerir('ELIMINACION')} className="text-red-600 underline">
+            </Button>
+            <Button
+              variante="ghost"
+              tamano="sm"
+              onClick={() => onSugerir('ELIMINACION')}
+              className="hover:bg-red-50 hover:text-red-600"
+            >
+              <TrashIcon className="h-3.5 w-3.5" />
               Sugerir eliminar
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -286,84 +330,82 @@ function NuevoIngresoForm({
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-md space-y-3 rounded-lg bg-white p-6">
-        <h2 className="font-semibold text-slate-900">Nuevo ingreso</h2>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <label className="block text-sm font-medium text-slate-700">Patente</label>
-            <input
-              value={patente}
-              onChange={(e) => setPatente(e.target.value)}
-              required
-              className="w-full rounded border border-slate-300 px-3 py-2"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="block text-sm font-medium text-slate-700">Tipo</label>
-            <select
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value as TipoVehiculo)}
-              className="w-full rounded border border-slate-300 px-3 py-2"
-            >
-              <option value="AUTO">Auto</option>
-              <option value="CAMIONETA">Camioneta</option>
-              <option value="MOTO">Moto</option>
-            </select>
-          </div>
-        </div>
-
-        <p className="text-xs text-slate-500">
-          Si la patente ya está registrada, estos datos del cliente no hacen falta.
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            placeholder="Nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            className="rounded border border-slate-300 px-3 py-2"
-          />
-          <input
-            placeholder="Apellido"
-            value={apellido}
-            onChange={(e) => setApellido(e.target.value)}
-            className="rounded border border-slate-300 px-3 py-2"
-          />
-        </div>
-        <input
-          placeholder="Teléfono"
-          value={telefono}
-          onChange={(e) => setTelefono(e.target.value)}
-          className="w-full rounded border border-slate-300 px-3 py-2"
-        />
-
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-slate-700">Servicios</p>
-          {servicios.map((servicio) => (
-            <label key={servicio.id} className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={servicioIds.includes(servicio.id)}
-                onChange={() => toggleServicio(servicio.id)}
-              />
-              {servicio.nombre}
-            </label>
-          ))}
-          {servicios.length === 0 && <p className="text-sm text-slate-400">No hay servicios activos cargados.</p>}
-        </div>
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+    <Modal
+      titulo="Nuevo ingreso"
+      onCerrar={onCancelar}
+      pie={
+        <>
+          <Button variante="secondary" onClick={onCancelar}>
             Cancelar
-          </button>
-          <button type="submit" disabled={enviando} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
-            Registrar
-          </button>
+          </Button>
+          <Button form="form-ingreso" type="submit" disabled={enviando}>
+            {enviando ? 'Registrando...' : 'Registrar'}
+          </Button>
+        </>
+      }
+    >
+      <form id="form-ingreso" onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Patente" value={patente} onChange={(e) => setPatente(e.target.value)} required />
+          <Select label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoVehiculo)}>
+            <option value="AUTO">Auto</option>
+            <option value="CAMIONETA">Camioneta</option>
+            <option value="MOTO">Moto</option>
+          </Select>
         </div>
+
+        <div className="space-y-3 rounded-lg bg-zinc-50 p-3">
+          <p className="text-xs text-zinc-500">
+            Si la patente ya está registrada, estos datos del cliente no hacen falta.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <Input placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Input placeholder="Apellido" value={apellido} onChange={(e) => setApellido(e.target.value)} />
+          </div>
+          <Input placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-zinc-600">Servicios</p>
+          <ListaServicios servicios={servicios} seleccionados={servicioIds} onToggle={toggleServicio} />
+        </div>
+
+        {error && (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-inset ring-red-200">{error}</p>
+        )}
       </form>
+    </Modal>
+  )
+}
+
+function ListaServicios({
+  servicios,
+  seleccionados,
+  onToggle,
+}: {
+  servicios: Servicio[]
+  seleccionados: number[]
+  onToggle: (id: number) => void
+}) {
+  if (servicios.length === 0) {
+    return <p className="text-sm text-zinc-400">No hay servicios activos cargados.</p>
+  }
+  return (
+    <div className="space-y-1">
+      {servicios.map((servicio) => (
+        <label
+          key={servicio.id}
+          className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-zinc-700 transition-colors duration-150 hover:bg-zinc-50"
+        >
+          <input
+            type="checkbox"
+            checked={seleccionados.includes(servicio.id)}
+            onChange={() => onToggle(servicio.id)}
+            className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          {servicio.nombre}
+        </label>
+      ))}
     </div>
   )
 }
@@ -388,31 +430,26 @@ function CobrarModal({
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-xs space-y-3 rounded-lg bg-white p-6">
-        <h2 className="font-semibold text-slate-900">Cobrar y entregar</h2>
-        <select
-          value={medioPago}
-          onChange={(e) => setMedioPago(e.target.value as MedioPago)}
-          className="w-full rounded border border-slate-300 px-3 py-2"
-        >
-          <option value="EFECTIVO">Efectivo</option>
-          <option value="TRANSFERENCIA">Transferencia</option>
-        </select>
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+    <Modal
+      titulo="Cobrar y entregar"
+      onCerrar={onCancelar}
+      ancho="max-w-sm"
+      pie={
+        <>
+          <Button variante="secondary" onClick={onCancelar}>
             Cancelar
-          </button>
-          <button
-            onClick={handleConfirmar}
-            disabled={enviando}
-            className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50"
-          >
+          </Button>
+          <Button variante="success" onClick={handleConfirmar} disabled={enviando}>
             Confirmar
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <Select label="Medio de pago" value={medioPago} onChange={(e) => setMedioPago(e.target.value as MedioPago)}>
+        <option value="EFECTIVO">Efectivo</option>
+        <option value="TRANSFERENCIA">Transferencia</option>
+      </Select>
+    </Modal>
   )
 }
 
@@ -448,36 +485,26 @@ function EditarServiciosModal({
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6">
-        <h2 className="font-semibold text-slate-900">Editar servicios</h2>
-        <div className="space-y-1">
-          {servicios.map((servicio) => (
-            <label key={servicio.id} className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={servicioIds.includes(servicio.id)}
-                onChange={() => toggleServicio(servicio.id)}
-              />
-              {servicio.nombre}
-            </label>
-          ))}
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+    <Modal
+      titulo="Editar servicios"
+      onCerrar={onCancelar}
+      ancho="max-w-sm"
+      pie={
+        <>
+          <Button variante="secondary" onClick={onCancelar}>
             Cancelar
-          </button>
-          <button
-            onClick={handleConfirmar}
-            disabled={enviando}
-            className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
-          >
+          </Button>
+          <Button onClick={handleConfirmar} disabled={enviando}>
             Guardar
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <ListaServicios servicios={servicios} seleccionados={servicioIds} onToggle={toggleServicio} />
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-inset ring-red-200">{error}</p>
+      )}
+    </Modal>
   )
 }
 
@@ -504,24 +531,23 @@ function ConfirmarModal({
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-xs space-y-3 rounded-lg bg-white p-6">
-        <h2 className="font-semibold text-slate-900">{titulo}</h2>
-        <p className="text-sm text-slate-600">{mensaje}</p>
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+    <Modal
+      titulo={titulo}
+      onCerrar={onCancelar}
+      ancho="max-w-sm"
+      pie={
+        <>
+          <Button variante="secondary" onClick={onCancelar}>
             Cancelar
-          </button>
-          <button
-            onClick={handleConfirmar}
-            disabled={enviando}
-            className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50"
-          >
+          </Button>
+          <Button variante="danger" onClick={handleConfirmar} disabled={enviando}>
             Confirmar
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-zinc-600">{mensaje}</p>
+    </Modal>
   )
 }
 
@@ -551,32 +577,31 @@ function SugerirModal({
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6">
-        <h2 className="font-semibold text-slate-900">
-          {tipo === 'MODIFICACION' ? 'Sugerir cambio' : 'Sugerir eliminar'}
-        </h2>
-        <textarea
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          placeholder="Contá qué hay que cambiar o por qué eliminarla"
-          rows={3}
-          className="w-full rounded border border-slate-300 px-3 py-2"
-        />
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancelar} className="rounded border border-slate-300 px-4 py-2 text-slate-700">
+    <Modal
+      titulo={tipo === 'MODIFICACION' ? 'Sugerir cambio' : 'Sugerir eliminar'}
+      onCerrar={onCancelar}
+      ancho="max-w-sm"
+      pie={
+        <>
+          <Button variante="secondary" onClick={onCancelar}>
             Cancelar
-          </button>
-          <button
-            onClick={handleConfirmar}
-            disabled={enviando}
-            className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
-          >
+          </Button>
+          <Button onClick={handleConfirmar} disabled={enviando}>
             Enviar
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <Textarea
+        label="Motivo"
+        value={motivo}
+        onChange={(e) => setMotivo(e.target.value)}
+        placeholder="Contá qué hay que cambiar o por qué eliminarla"
+        rows={3}
+      />
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-inset ring-red-200">{error}</p>
+      )}
+    </Modal>
   )
 }

@@ -1,9 +1,20 @@
 import { useState, type FormEvent } from 'react'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card, CardHeader, CardTitle } from '../../components/ui/Card'
+import { Input, Select } from '../../components/ui/Field'
+import { SkeletonTabla } from '../../components/ui/Skeleton'
+import { TrashIcon } from '../../components/ui/icons'
 import { ApiError } from '../../lib/api'
 import type { RolUsuario } from '../auth/types'
 import { useCambiarRol, useCrearUsuario, useDesactivarUsuario, useUsuarios } from './useUsuarios'
 
 const ROLES: RolUsuario[] = ['DUENO', 'ENCARGADO', 'EMPLEADO']
+const ETIQUETAS: Record<RolUsuario, string> = {
+  DUENO: 'Dueño',
+  ENCARGADO: 'Encargado',
+  EMPLEADO: 'Empleado',
+}
 
 export function UsuariosPage() {
   const { data: usuarios, isLoading } = useUsuarios()
@@ -35,126 +46,119 @@ export function UsuariosPage() {
     }
   }
 
-  if (isLoading) {
-    return <p className="text-slate-600">Cargando usuarios...</p>
-  }
-
   return (
     <div className="space-y-6">
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-            <tr>
-              <th className="px-4 py-2">Usuario</th>
-              <th className="px-4 py-2">Nombre</th>
-              <th className="px-4 py-2">Rol</th>
-              <th className="px-4 py-2">Estado</th>
-              <th className="px-4 py-2">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {usuarios?.map((u) => (
-              <tr key={u.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-2 text-slate-900">{u.username}</td>
-                <td className="px-4 py-2 text-slate-600">{u.nombre}</td>
-                <td className="px-4 py-2">
-                  <select
-                    value={u.rol}
-                    onChange={(e) =>
-                      cambiarRol.mutate(
-                        { id: u.id, rol: e.target.value as RolUsuario },
-                        { onError: (err) => mostrarError(err, 'No se pudo cambiar el rol') },
-                      )
-                    }
-                    className="rounded border border-slate-300 px-2 py-1 text-sm"
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-4 py-2">
-                  {u.activo ? (
-                    <span className="text-green-600">Activo</span>
-                  ) : (
-                    <span className="text-slate-400">Inactivo</span>
-                  )}
-                </td>
-                <td className="px-4 py-2">
-                  {u.activo && (
-                    <button
-                      onClick={() =>
-                        desactivar.mutate(u.id, { onError: (err) => mostrarError(err, 'No se pudo dar de baja') })
-                      }
-                      className="text-red-600 underline"
-                    >
-                      Dar de baja
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {error && <p className="px-4 py-2 text-sm text-red-600">{error}</p>}
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900">Usuarios</h1>
+        <p className="text-sm text-zinc-500">Quién puede entrar al sistema y con qué permisos</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="max-w-md space-y-3 rounded-lg border border-slate-200 bg-white p-4">
-        <h2 className="font-semibold text-slate-900">Nuevo usuario</h2>
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-inset ring-red-200">{error}</p>
+      )}
 
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-slate-700">Usuario</label>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            className="w-full rounded border border-slate-300 px-3 py-2"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-slate-700">Contraseña</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="w-full rounded border border-slate-300 px-3 py-2"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-slate-700">Nombre</label>
-          <input
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            required
-            className="w-full rounded border border-slate-300 px-3 py-2"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-slate-700">Rol</label>
-          <select
-            value={rol}
-            onChange={(e) => setRol(e.target.value as RolUsuario)}
-            className="w-full rounded border border-slate-300 px-3 py-2"
-          >
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Lista de usuarios</CardTitle>
+          </CardHeader>
+          {isLoading ? (
+            <SkeletonTabla />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-400">
+                    <th className="px-5 py-2.5 font-medium">Usuario</th>
+                    <th className="px-5 py-2.5 font-medium">Nombre</th>
+                    <th className="px-5 py-2.5 font-medium">Rol</th>
+                    <th className="px-5 py-2.5 font-medium">Estado</th>
+                    <th className="px-5 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {usuarios?.map((u) => (
+                    <tr
+                      key={u.id}
+                      className="border-b border-zinc-50 transition-colors duration-150 last:border-0 hover:bg-zinc-50/60"
+                    >
+                      <td className="px-5 py-3 font-medium text-zinc-900">{u.username}</td>
+                      <td className="px-5 py-3 text-zinc-600">{u.nombre}</td>
+                      <td className="px-5 py-3">
+                        <select
+                          value={u.rol}
+                          onChange={(e) => {
+                            setError(null)
+                            cambiarRol.mutate(
+                              { id: u.id, rol: e.target.value as RolUsuario },
+                              { onError: (err) => mostrarError(err, 'No se pudo cambiar el rol') },
+                            )
+                          }}
+                          className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm text-zinc-700 transition-colors duration-150 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        >
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {ETIQUETAS[r]}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-5 py-3">
+                        <Badge tono={u.activo ? 'verde' : 'neutral'}>{u.activo ? 'Activo' : 'Inactivo'}</Badge>
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        {u.activo && (
+                          <Button
+                            variante="ghost"
+                            tamano="sm"
+                            onClick={() => {
+                              setError(null)
+                              desactivar.mutate(u.id, {
+                                onError: (err) => mostrarError(err, 'No se pudo dar de baja'),
+                              })
+                            }}
+                            className="hover:bg-red-50 hover:text-red-600"
+                          >
+                            <TrashIcon className="h-3.5 w-3.5" />
+                            Dar de baja
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
 
-        <button
-          type="submit"
-          disabled={crear.isPending}
-          className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
-        >
-          Crear usuario
-        </button>
-      </form>
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle>Nuevo usuario</CardTitle>
+          </CardHeader>
+          <form onSubmit={handleSubmit} className="space-y-4 p-5">
+            <Input label="Usuario" value={username} onChange={(e) => setUsername(e.target.value)} required />
+            <Input
+              label="Contraseña"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <Input label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
+            <Select label="Rol" value={rol} onChange={(e) => setRol(e.target.value as RolUsuario)}>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ETIQUETAS[r]}
+                </option>
+              ))}
+            </Select>
+            <Button type="submit" disabled={crear.isPending} className="w-full">
+              Crear usuario
+            </Button>
+          </form>
+        </Card>
+      </div>
     </div>
   )
 }
