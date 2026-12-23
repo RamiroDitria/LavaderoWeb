@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>WashCarCBA — Tu lavadero bajo control</title>
+<meta name="description" content="Gestión de lavaderos en tiempo real: tablero en vivo, QR para clientes, avisos por WhatsApp y reportes automáticos." />
+<meta name="theme-color" content="#050507" />
+<link rel="icon" type="image/png" href="/icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --indigo: #4f46e5;
+    --indigo-claro: #a5b4fc;
+    --esmeralda: #059669;
+    --negro: #050507;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--negro);
+    color: #e6e6ea;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    overflow: hidden;
+  }
+
+  #video-fondo {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* El canvas WebGL lo tapa; este <video> es la fuente de la textura y el fallback visible. */
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #gl { position: fixed; inset: 0; display: block; }
+
+  /* Capa de texto: invisible, pero seleccionable y clicable de verdad.
+     Lo que se VE es el texto impreso sobre el vidrio; esto le da accesibilidad y SEO. */
+  #capa-texto {
+    position: fixed;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+  #capa-texto ::selection { background: rgba(79, 70, 229, .45); }
+  #capa-texto a, #capa-texto button {
+    pointer-events: auto;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    display: block;
+    position: absolute;
+    padding: 0;
+  }
+  #capa-texto .zona { position: absolute; }
+  #capa-texto h1, #capa-texto p { margin: 0; position: absolute; }
+
+  /* Vista de las cinco funciones */
+  #funciones {
+    position: fixed;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .4s ease;
+    pointer-events: none;
+  }
+  #funciones.visible { opacity: 1; visibility: visible; pointer-events: auto; }
+  #funciones .columna {
+    position: absolute;
+    left: 32.4%;
+    width: 33.9%;
+    top: 24%;
+  }
+  #funciones h2 {
+    margin: 0 0 1.6vw;
+    font-weight: 650;
+    font-size: 1.36vw;
+    letter-spacing: -.022em;
+    color: #fff;
+  }
+  #funciones p {
+    margin: 0 0 1.05vw;
+    font-size: .73vw;
+    line-height: 1.72;
+    color: rgba(255, 255, 255, .6);
+  }
+  #funciones p b { color: #fff; font-weight: 600; }
+
+  #volver {
+    position: fixed;
+    font-size: .66vw;
+    font-weight: 500;
+    color: #fff;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    font-family: inherit;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .3s ease, color .15s ease;
+    white-space: nowrap;
+  }
+  #volver.visible { opacity: 1; visibility: visible; }
+  #volver:hover { color: var(--indigo-claro); }
+
+  /* ---- Fallback: sin WebGL o con movimiento reducido ---- */
+  #fallback { display: none; }
+  #fallback.activo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgba(79, 70, 229, .18), transparent 60%),
+      var(--negro);
+  }
+  #fallback .adentro { max-width: 1100px; margin: 0 auto; padding: 7vh 6vw; }
+  #fallback .marca { display: flex; align-items: center; gap: 10px; margin-bottom: 11vh; }
+  #fallback .marca img { width: 34px; height: 34px; border-radius: 9px; }
+  #fallback .marca span { font-weight: 600; letter-spacing: -.01em; }
+  #fallback .eyebrow {
+    font-size: 11px;
+    letter-spacing: .2em;
+    color: rgba(255, 255, 255, .38);
+    margin-bottom: 18px;
+  }
+  #fallback h1 {
+    font-weight: 500;
+    font-size: clamp(42px, 7vw, 104px);
+    letter-spacing: -.045em;
+    line-height: .97;
+    margin: 0 0 24px;
+    background: linear-gradient(#dcdce0, #bdbdc3);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  #fallback .bajada {
+    color: rgba(255, 255, 255, .55);
+    max-width: 46ch;
+    line-height: 1.6;
+    margin: 0 0 32px;
+  }
+  #fallback .acciones { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  #fallback .pill {
+    background: #e9e9ee;
+    color: #18181b;
+    border-radius: 6px;
+    padding: 11px 22px;
+    font-weight: 500;
+    text-decoration: none;
+    font-size: 14px;
+  }
+  #fallback .pill:hover { background: var(--esmeralda); color: #fff; }
+  #fallback .lista { margin-top: 12vh; display: grid; gap: 22px; max-width: 62ch; }
+  #fallback .lista p { margin: 0; color: rgba(255, 255, 255, .6); line-height: 1.72; font-size: 15px; }
+  #fallback .lista b { color: #fff; font-weight: 600; }
+
+  @media (max-width: 760px) {
+    #funciones .columna { left: 7vw; width: 86vw; top: 16%; }
+    #funciones h2 { font-size: 24px; }
+    #funciones p { font-size: 14px; }
+    #volver { font-size: 14px; }
+  }
+</style>
+</head>
+
+<body>
+  <video id="video-fondo" autoplay loop muted playsinline crossorigin="anonymous"></video>
+  <canvas id="gl"></canvas>
+
+  <!-- Copia DOM transparente del texto impreso: seleccionable, clicable, leíble por buscadores -->
+  <div id="capa-texto" aria-hidden="false"></div>
+
+  <div id="funciones">
+    <div class="columna">
+      <h2>Todo el lavadero, en cinco cosas.</h2>
+      <p><b>Tablero en vivo</b> — Tres columnas: en espera, en lavado, listo para entregar. Si un empleado mueve un auto, la pantalla del mostrador se actualiza sola.</p>
+      <p><b>QR para tus clientes</b> — El cliente escanea, carga su auto y elige los servicios desde el celular. El auto aparece en el tablero sin que nadie lo tipee.</p>
+      <p><b>Avisos por WhatsApp</b> — Cuando el auto queda listo, el cliente recibe un mensaje con el monto a pagar. Si falla, se reintenta solo.</p>
+      <p><b>Reportes automáticos</b> — El resumen del día y de la semana te llegan al mail en PDF: autos, servicios, efectivo y transferencia.</p>
+      <p><b>Cobro y caja</b> — Efectivo o transferencia, con el historial filtrable por fecha y patente. Sabés siempre cuánto entró.</p>
+    </div>
+  </div>
+  <button id="volver" type="button">← Volver</button>
+
+  <!-- Versión estática: sin WebGL o con prefers-reduced-motion -->
+  <div id="fallback">
+    <div class="adentro">
+      <div class="marca">
+        <img src="/icon-192.png" alt="" />
+        <span>WashCarCBA</span>
+      </div>
+      <p class="eyebrow">GESTIÓN DE LAVADEROS EN TIEMPO REAL</p>
+      <h1>Tu lavadero<br />bajo control.</h1>
+      <p class="bajada">Cada auto, desde que entra hasta que se lo llevan. Tablero en vivo, avisos al cliente y la caja del día, sin planillas.</p>
+      <div class="acciones">
+        <a class="pill" href="/login">Probar gratis</a>
+        <a href="/login" style="color: rgba(255,255,255,.75)">Ingresar →</a>
+      </div>
+      <div class="lista">
+        <p><b>Tablero en vivo</b> — Tres columnas: en espera, en lavado, listo para entregar. Si un empleado mueve un auto, la pantalla del mostrador se actualiza sola.</p>
+        <p><b>QR para tus clientes</b> — El cliente escanea, carga su auto y elige los servicios desde el celular.</p>
+        <p><b>Avisos por WhatsApp</b> — Cuando el auto queda listo, el cliente recibe un mensaje con el monto a pagar.</p>
+        <p><b>Reportes automáticos</b> — El resumen del día y de la semana te llegan al mail en PDF.</p>
+        <p><b>Cobro y caja</b> — Efectivo o transferencia, con el historial filtrable por fecha y patente.</p>
+      </div>
+    </div>
+  </div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+/* Video de fondo. Es el preview de MotionSites (con marca de agua); oscurecido al 22 % y visto
+   solo por las grietas entre cascos queda casi invisible. Si se contrata el plan, se cambia acá. */
+const URL_VIDEO = 'https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev/avideo%20preview/n8zmeda5hr.mp4'
+
+const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function usarFallback() {
+  document.getElementById('fallback').classList.add('activo')
+  document.getElementById('gl').style.display = 'none'
+  document.getElementById('capa-texto').style.display = 'none'
+  document.getElementById('funciones').style.display = 'none'
+  document.getElementById('volver').style.display = 'none'
+}
+
+/* ========================================================================
+   Utilidades de geometría 2D
+   ======================================================================== */
+
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y })
+const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y })
+const largo = (v) => Math.hypot(v.x, v.y)
+const norma = (v) => { const l = largo(v) || 1; return { x: v.x / l, y: v.y / l } }
+const punto = (a, b) => a.x * b.x + a.y * b.y
+
+function centroide(pts) {
+  let x = 0, y = 0
+  for (const p of pts) { x += p.x; y += p.y }
+  return { x: x / pts.length, y: y / pts.length }
+}
+
+/** Achica el polígono `d` hacia adentro, para que las piezas queden separadas por la junta. */
+function achicar(pts, d) {
+  const c = centroide(pts)
+  const n = pts.length
+  return pts.map((p1, i) => {
+    const p0 = pts[(i - 1 + n) % n]
+    const p2 = pts[(i + 1) % n]
+    let n1 = { x: -(p1.y - p0.y), y: p1.x - p0.x }
+    let n2 = { x: -(p2.y - p1.y), y: p2.x - p1.x }
+    n1 = norma(n1); n2 = norma(n2)
+    if (punto(n1, sub(c, p1)) < 0) { n1.x = -n1.x; n1.y = -n1.y }
+    if (punto(n2, sub(c, p1)) < 0) { n2.x = -n2.x; n2.y = -n2.y }
+    const b = norma(add(n1, n2))
+    const cosMitad = Math.max(0.3, punto(b, n1))   // clamp: evita picos infinitos en vértices filosos
+    return { x: p1.x + b.x * d / cosMitad, y: p1.y + b.y * d / cosMitad }
+  })
+}
+
+/** Polígono con esquinas redondeadas, listo para extruir. */
+function shapeRedondeado(pts, r) {
+  const s = new THREE.Shape()
+  const n = pts.length
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n]
+    const p1 = pts[i]
+    const p2 = pts[(i + 1) % n]
+    const v1 = norma(sub(p0, p1))
+    const v2 = norma(sub(p2, p1))
+    const rr = Math.min(r, largo(sub(p0, p1)) / 2.05, largo(sub(p2, p1)) / 2.05)
+    const a = { x: p1.x + v1.x * rr, y: p1.y + v1.y * rr }
+    const b = { x: p1.x + v2.x * rr, y: p1.y + v2.y * rr }
+    if (i === 0) s.moveTo(a.x, a.y); else s.lineTo(a.x, a.y)
+    s.quadraticCurveTo(p1.x, p1.y, b.x, b.y)
+  }
+  s.closePath()
+  return s
+}
+
+/* ========================================================================
+   Homografía: mapea el rectángulo del panel sobre sus 4 esquinas proyectadas
+   ======================================================================== */
+
+function adjunta(m) {
+  return [
+    m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
+    m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
+    m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3],
+  ]
+}
+function multMM(a, b) {
+  const c = []
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    let s = 0
+    for (let k = 0; k < 3; k++) s += a[3 * i + k] * b[3 * k + j]
+    c[3 * i + j] = s
+  }
+  return c
+}
+function multMV(m, v) {
+  return [
+    m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+    m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+    m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
+  ]
+}
+function baseAPuntos(x1, y1, x2, y2, x3, y3, x4, y4) {
+  const m = [x1, x2, x3, y1, y2, y3, 1, 1, 1]
+  const v = multMV(adjunta(m), [x4, y4, 1])
+  return multMM(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]])
+}
+/** Devuelve el matrix3d que lleva el rect (w × h) a las cuatro esquinas dadas. */
+function matriz3d(w, h, e) {
+  const s = baseAPuntos(0, 0, w, 0, 0, h, w, h)
+  const d = baseAPuntos(e[0].x, e[0].y, e[1].x, e[1].y, e[2].x, e[2].y, e[3].x, e[3].y)
+  const t = multMM(d, adjunta(s))
+  for (let i = 0; i < 9; i++) t[i] /= t[8]
+  return [t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, 1]
+}
+
+/* ========================================================================
+   Mapa de gotas: height map procedural → normal map (el "mojado" del vidrio)
+   ======================================================================== */
+
+function texturaGotas(lado = 256, cantidad = 110) {
+  const alto = document.createElement('canvas')
+  alto.width = alto.height = lado
+  const g = alto.getContext('2d')
+  g.fillStyle = '#808080'
+  g.fillRect(0, 0, lado, lado)
+  for (let i = 0; i < cantidad; i++) {
+    const r = 2 + Math.random() * 7
+    const x = Math.random() * lado
+    const y = Math.random() * lado
+    const grad = g.createRadialGradient(x, y, 0, x, y, r)
+    grad.addColorStop(0, '#ffffff')
+    grad.addColorStop(1, '#808080')
+    g.fillStyle = grad
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
+  }
+
+  // Sobel sobre la altura → normal map
+  const src = g.getImageData(0, 0, lado, lado).data
+  const salida = document.createElement('canvas')
+  salida.width = salida.height = lado
+  const sg = salida.getContext('2d')
+  const img = sg.createImageData(lado, lado)
+  const h = (x, y) => src[((((y + lado) % lado) * lado + ((x + lado) % lado)) * 4)] / 255
+  for (let y = 0; y < lado; y++) {
+    for (let x = 0; x < lado; x++) {
+      const dx = h(x + 1, y) - h(x - 1, y)
+      const dy = h(x, y + 1) - h(x, y - 1)
+      const n = new THREE.Vector3(-dx * 4, -dy * 4, 1).normalize()
+      const i = (y * lado + x) * 4
+      img.data[i] = (n.x * .5 + .5) * 255
+      img.data[i + 1] = (n.y * .5 + .5) * 255
+      img.data[i + 2] = (n.z * .5 + .5) * 255
+      img.data[i + 3] = 255
+    }
+  }
+  sg.putImageData(img, 0, 0)
+  const tex = new THREE.CanvasTexture(salida)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  return tex
+}
+
+/* ========================================================================
+   App
+   ======================================================================== */
+
+function arrancar() {
+  const lienzo = document.getElementById('gl')
+  const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: false })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1
+
+  const escena = new THREE.Scene()
+  escena.background = new THREE.Color(0x050507)
+
+  const camara = new THREE.PerspectiveCamera(30, 1, 1, 12000)
+
+  // Entorno de estudio: da los degradados suaves y los filos brillantes del vidrio.
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  escena.environmentIntensity = .42
+
+  const luz = new THREE.DirectionalLight(0xdfe8ff, 1.5)
+  luz.position.set(-1, 1.4, 1.2)
+  escena.add(luz)
+
+  // --- Video de fondo -----------------------------------------------------
+  const video = document.getElementById('video-fondo')
+  video.src = URL_VIDEO
+  video.play().catch(() => { /* algunos navegadores lo bloquean hasta que haya interacción */ })
+  const texVideo = new THREE.VideoTexture(video)
+  texVideo.colorSpace = THREE.SRGBColorSpace
+  /* Plano de video detrás del vidrio, en vez de scene.background: así se controla el brillo con
+     `color` (multiplica la textura) y además entra en el pase de transmisión, que es lo que hace
+     que el agua se insinúe A TRAVÉS del vidrio y no solo por las grietas. */
+  const planoVideo = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: texVideo, color: 0x242428, toneMapped: false }),
+  )
+  planoVideo.position.z = -900
+  escena.add(planoVideo)
+  video.addEventListener('error', () => { planoVideo.visible = false })
+
+  const gotas = texturaGotas()
+
+  // --- Estado -------------------------------------------------------------
+  const raiz = new THREE.Group()           // se inclina entero hacia el cursor
+  escena.add(raiz)
+
+  let W = 0, H = 0, S = 1
+  let bloqueW = 0, bloqueH = 0, navH = 0, panelW = 0, panelH = 0
+  let panelTop = 0, bloqueTop = 0, bloqueLeft = 0
+  const JUNTA = 14
+
+  const piezas = []                        // { grupo, malla, texto, base..., estado de animación }
+  let sliver = null
+
+  const puntero = new THREE.Vector2(-10, -10)   // NDC
+  const punteroPx = { x: -1e4, y: -1e4 }
+  const punteroPanel = { x: -10, y: -10 }       // normalizado al panel
+  let punteroDentro = false
+  let punteroMundo = new THREE.Vector3(1e5, 1e5, 0)
+  let glowFuerza = 0
+
+  let inclinacionX = 0, inclinacionY = 0
+  let objetivoX = 0, objetivoY = 0
+
+  const rayo = new THREE.Raycaster()
+  let hovereada = null
+  let hoverPill = false, hoverLink = false, hoverNav = -1
+
+  let modo = 'entrando'      // entrando | normal | estallando | funciones | volviendo
+  let tModo = 0
+  const DUR_VUELO = .72
+
+  // --- Canvas con el contenido impreso ------------------------------------
+  const lienzoPagina = document.createElement('canvas')
+  const ctx = lienzoPagina.getContext('2d')
+  const texPagina = new THREE.CanvasTexture(lienzoPagina)
+  texPagina.colorSpace = THREE.SRGBColorSpace
+  texPagina.anisotropy = 4
+
+  function dibujarPagina() {
+    const dpr = Math.max(1.5, Math.min(devicePixelRatio, 2))
+    lienzoPagina.width = Math.round(bloqueW * dpr)
+    lienzoPagina.height = Math.round(bloqueH * dpr)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, bloqueW, bloqueH)
+
+    const letterSpacing = (v) => { try { ctx.letterSpacing = v } catch (e) { /* navegador viejo */ } }
+
+    // ---- Nav (arriba del bloque) ----
+    const navPadX = 26 * S
+    const navMid = navH / 2
+    ctx.fillStyle = '#4f46e5'
+    const mark = 22 * S
+    redondeado(ctx, navPadX, navMid - mark / 2, mark, mark, 6 * S)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,.92)'
+    ctx.font = `600 ${15 * S}px Inter, sans-serif`
+    letterSpacing('-0.01em')
+    ctx.textBaseline = 'middle'
+    ctx.fillText('WashCarCBA', navPadX + mark + 11 * S, navMid)
+
+    const links = ['Funciones', 'Precios', 'Contacto']
+    ctx.font = `400 ${13 * S}px Inter, sans-serif`
+    letterSpacing('0em')
+    let lx = bloqueW * .42
+    navLinksX = []
+    links.forEach((t, i) => {
+      ctx.fillStyle = hoverNav === i ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.6)'
+      ctx.fillText(t, lx, navMid)
+      navLinksX.push({ x: lx, w: ctx.measureText(t).width })
+      lx += ctx.measureText(t).width + 26 * S
+    })
+    ctx.fillStyle = hoverNav === 3 ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.6)'
+    const ingresar = 'Ingresar'
+    const wIng = ctx.measureText(ingresar).width
+    ctx.fillText(ingresar, bloqueW - navPadX - wIng, navMid)
+    navLinksX.push({ x: bloqueW - navPadX - wIng, w: wIng })
+
+    // ---- Panel ----
+    const oy = panelTop - bloqueTop          // offset del panel dentro del canvas del bloque
+    const padX = panelW * .062
+
+    // Velo oscuro: garantiza contraste del texto contra el video de atrás
+    const velo = ctx.createRadialGradient(
+      panelW * .35, oy + panelH * .5, 0,
+      panelW * .35, oy + panelH * .5, panelW * .8)
+    velo.addColorStop(0, 'rgba(5,5,7,.55)')
+    velo.addColorStop(1, 'rgba(5,5,7,.15)')
+    ctx.fillStyle = velo
+    ctx.fillRect(0, oy, panelW, panelH)
+
+    // Eyebrow
+    ctx.fillStyle = 'rgba(255,255,255,.38)'
+    ctx.font = `500 ${11 * S}px Inter, sans-serif`
+    letterSpacing('0.2em')
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText('GESTIÓN DE LAVADEROS EN TIEMPO REAL', padX, oy + panelH * .135)
+
+    // Titular
+    const tam = Math.min(panelW * .078, panelH * .20)
+    ctx.font = `500 ${tam}px Inter, sans-serif`
+    letterSpacing('-0.045em')
+    const grad = ctx.createLinearGradient(0, oy + panelH * .20, 0, oy + panelH * .20 + tam * 2.2)
+    grad.addColorStop(0, '#dcdce0')
+    grad.addColorStop(1, '#bdbdc3')
+    ctx.fillStyle = grad
+    const y1 = oy + panelH * .20 + tam * .82
+    ctx.fillText('Tu lavadero', padX, y1)
+    ctx.fillText('bajo control.', padX, y1 + tam * .97)
+
+    // Bajada
+    ctx.fillStyle = 'rgba(255,255,255,.55)'
+    ctx.font = `400 ${15 * S}px Inter, sans-serif`
+    letterSpacing('0em')
+    const ySub = y1 + tam * .97 + 42 * S
+    ctx.fillText('Cada auto, desde que entra hasta que se lo llevan. Tablero en vivo,', padX, ySub)
+    ctx.fillText('avisos al cliente y la caja del día, sin planillas.', padX, ySub + 24 * S)
+
+    // Pill + link
+    const pillW = 116 * S, pillH = 40 * S
+    const pillY = ySub + 58 * S
+    pillRect = { x: padX, y: pillY, w: pillW, h: pillH }
+    ctx.fillStyle = hoverPill ? '#059669' : '#e9e9ee'
+    redondeado(ctx, padX, pillY, pillW, pillH, 6 * S)
+    ctx.fill()
+    ctx.fillStyle = hoverPill ? '#ffffff' : '#18181b'
+    ctx.font = `500 ${13 * S}px Inter, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('Probar gratis', padX + pillW / 2, pillY + pillH / 2)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+
+    ctx.fillStyle = 'rgba(255,255,255,.8)'
+    ctx.font = `400 ${13 * S}px Inter, sans-serif`
+    const txtLink = 'Ver cómo funciona →'
+    const lw = ctx.measureText(txtLink).width
+    const linkX = padX + pillW + 28 * S
+    const linkY = pillY + pillH / 2 + 4 * S
+    linkRect = { x: linkX, y: linkY - 14 * S, w: lw, h: 24 * S }
+    ctx.fillText(txtLink, linkX, linkY)
+    if (hoverLink) {
+      ctx.fillRect(linkX, linkY + 5 * S, lw, 1 * S)
+    }
+
+    // Pie
+    ctx.fillStyle = 'rgba(255,255,255,.34)'
+    ctx.font = `400 ${11 * S}px Inter, sans-serif`
+    ctx.fillText('© WashCarCBA', padX, oy + panelH - 26 * S)
+    const der = 'Córdoba, Argentina'
+    ctx.fillText(der, panelW - padX - ctx.measureText(der).width, oy + panelH - 26 * S)
+
+    texPagina.needsUpdate = true
+  }
+
+  let pillRect = null, linkRect = null, navLinksX = []
+
+  function redondeado(c, x, y, w, h, r) {
+    c.beginPath()
+    c.moveTo(x + r, y)
+    c.arcTo(x + w, y, x + w, y + h, r)
+    c.arcTo(x + w, y + h, x, y + h, r)
+    c.arcTo(x, y + h, x, y, r)
+    c.arcTo(x, y, x + w, y, r)
+    c.closePath()
+  }
+
+  // --- Material del vidrio ------------------------------------------------
+  function materialVidrio({ iridiscencia = .55, sheen = null, conGlow = true } = {}) {
+    const m = new THREE.MeshPhysicalMaterial({
+      color: 0x101014,
+      roughness: .30,
+      metalness: 0,
+      clearcoat: .85,
+      clearcoatRoughness: .08,
+      specularIntensity: .75,
+      transmission: .18,
+      thickness: 13 * S,
+      ior: 1.45,
+      iridescence: iridiscencia,
+      iridescenceIOR: 1.3,
+      iridescenceThicknessRange: [250, 650],
+      envMapIntensity: 1,
+      normalMap: gotas,
+      normalScale: new THREE.Vector2(.12, .12),
+    })
+    if (sheen) {
+      m.sheen = 1
+      m.sheenRoughness = .6
+      m.sheenColor = new THREE.Color(sheen).multiplyScalar(.08)
+    }
+    m.userData.uPuntero = { value: new THREE.Vector3(1e5, 1e5, 0) }
+    m.userData.uGlow = { value: 0 }
+    m.userData.uRadio = { value: 300 * S }
+    if (conGlow) {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uPuntero = m.userData.uPuntero
+        sh.uniforms.uGlow = m.userData.uGlow
+        sh.uniforms.uRadio = m.userData.uRadio
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+          .replace('#include <worldpos_vertex>',
+            '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+        // worldpos_vertex solo se incluye con sombras: lo garantizamos aparte
+        if (!sh.vertexShader.includes('vMundo =')) {
+          sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>',
+            'vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>')
+        }
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>',
+            '#include <common>\nvarying vec3 vMundo;\nuniform vec3 uPuntero;\nuniform float uGlow;\nuniform float uRadio;')
+          .replace('#include <dithering_fragment>', `
+            float d = distance(vMundo.xy, uPuntero.xy);
+            float caida = exp(-1.6 * pow(d / uRadio, 2.0));
+            gl_FragColor.rgb += vec3(.31,.27,.90) * .16 * caida * uGlow;
+            #include <dithering_fragment>`)
+      }
+    }
+    return m
+  }
+
+  const materialTexto = new THREE.MeshBasicMaterial({
+    map: texPagina,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  })
+
+  /* ---- Celdas: puntos base en coordenadas normalizadas del panel ---- */
+  const BASE = {
+    tAB: { x: .22, y: 0 }, tBC: { x: .515, y: 0 }, tCE: { x: .84, y: 0 },
+    bAD: { x: .34, y: 1 }, bDE: { x: .865, y: 1 },
+    J0: { x: .385, y: .72 }, J1: { x: .48, y: .62 }, J2: { x: .716, y: .49 },
+    TL: { x: 0, y: 0 }, TR: { x: 1, y: 0 }, BL: { x: 0, y: 1 }, BR: { x: 1, y: 1 },
+  }
+  const CELDAS = [
+    { id: 'A', pts: ['TL', 'tAB', 'J0', 'bAD', 'BL'], sheen: null },
+    { id: 'B', pts: ['tAB', 'tBC', 'J1', 'J0'], sheen: 0xfbbf24 },   // ámbar: "en espera"
+    { id: 'C', pts: ['tBC', 'tCE', 'J2', 'J1'], sheen: 0x38bdf8 },   // celeste: "en lavado"
+    { id: 'D', pts: ['J0', 'J1', 'J2', 'bDE', 'bAD'], sheen: 0x34d399 }, // esmeralda: "listo"
+    { id: 'E', pts: ['tCE', 'TR', 'BR', 'bDE', 'J2'], sheen: null },
+  ]
+  // Cada punto deriva en su propio seno lento
+  const DERIVA = {}
+  Object.keys(BASE).forEach((k, i) => {
+    DERIVA[k] = { fx: 10 + (i * 2.7) % 10, px: i * 1.7, fy: 12 + (i * 3.1) % 8, py: i * 2.3 }
+  })
+
+  let vertical = false
+
+  function puntoVivo(clave, t) {
+    const b = BASE[clave]
+    const d = DERIVA[clave]
+    let x = b.x, y = b.y
+    const esJuncion = clave[0] === 'J'
+    const esBorde = clave === 'TL' || clave === 'TR' || clave === 'BL' || clave === 'BR'
+    if (!esBorde) {
+      x += Math.sin(t / d.fx + d.px) * .03
+      if (esJuncion) y += Math.sin(t / d.fy + d.py) * .05
+    }
+    // Empuje del cursor: la celda bajo el puntero crece
+    if (punteroDentro) {
+      const dx = x - punteroPanel.x, dy = y - punteroPanel.y
+      const dist = Math.hypot(dx, dy)
+      if (dist < .6 && dist > 1e-4) {
+        const f = (1 - dist / .6) * .05
+        x += (dx / dist) * f
+        if (!esBorde) y += (dy / dist) * f
+      }
+    }
+    if (!esBorde) {
+      x = THREE.MathUtils.clamp(x, .04, .96)
+      if (esJuncion) y = THREE.MathUtils.clamp(y, .12, .88)
+    }
+    return vertical ? { x: y, y: x } : { x, y }
+  }
+
+  /** De coords normalizadas del panel a mundo (x derecha, y arriba, origen en el centro). */
+  function aMundo(p) {
+    const px = bloqueLeft + p.x * panelW
+    const py = panelTop + p.y * panelH
+    return { x: px - W / 2, y: H / 2 - py }
+  }
+
+  function geometriaPieza(ptsMundo) {
+    const chicos = achicar(ptsMundo, JUNTA * S / 2)
+    const forma = shapeRedondeado(chicos, 20 * S)
+    const geo = new THREE.ExtrudeGeometry(forma, {
+      depth: 13 * S,
+      bevelEnabled: true,
+      bevelThickness: 2.6 * S,
+      bevelSize: 2.6 * S,
+      bevelSegments: 3,
+      curveSegments: 6,
+    })
+    geo.translate(0, 0, -6.5 * S)
+    return { geo, chicos, forma }
+  }
+
+  /** Plano con el texto impreso, justo encima de la cara superior de la pieza. */
+  function geometriaTexto(forma) {
+    const geo = new THREE.ShapeGeometry(forma, 6)
+    const pos = geo.attributes.position
+    const uv = new Float32Array(pos.count * 2)
+    for (let i = 0; i < pos.count; i++) {
+      const xMundo = pos.getX(i), yMundo = pos.getY(i)
+      const px = xMundo + W / 2 - bloqueLeft       // x dentro del bloque
+      const py = H / 2 - yMundo - bloqueTop        // y dentro del bloque (hacia abajo)
+      uv[i * 2] = px / bloqueW
+      uv[i * 2 + 1] = 1 - py / bloqueH             // la textura de canvas viene con flipY
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    geo.translate(0, 0, 6.5 * S + 2.8 * S + .3)
+    return geo
+  }
+
+  function crearPieza({ sheen, esNav }) {
+    const grupo = new THREE.Group()
+    const malla = new THREE.Mesh(new THREE.BufferGeometry(), materialVidrio({ sheen }))
+    const texto = new THREE.Mesh(new THREE.BufferGeometry(), materialTexto)
+    grupo.add(malla, texto)
+    raiz.add(grupo)
+    const p = {
+      grupo, malla, texto, esNav,
+      alto: 0, vAlto: 0, altoObj: 0,            // resorte del hover
+      tipX: 0, tipY: 0, tipXObj: 0, tipYObj: 0,
+      vuelo: 0,                                  // 0 = en su lugar, 1 = fuera de pantalla
+      retardo: 0,
+      dir: new THREE.Vector3(),
+      giroEje: new THREE.Vector3(),
+      giroCant: 0,
+    }
+    piezas.push(p)
+    return p
+  }
+
+  function sortearVuelo(p, i, total) {
+    const ang = Math.random() * Math.PI * 2
+    p.dir.set(Math.cos(ang) * (.7 + Math.random() * .8),
+              Math.sin(ang) * .5 - .55 - Math.random() * .5,
+              (420 + Math.random() * 380) / 900)
+    p.giroEje.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize()
+    p.giroCant = 2.0 + Math.random() * 1.6
+    p.retardo = (p.esNav ? 0 : .05) + i * .018
+  }
+
+  // --- Construcción / medidas --------------------------------------------
+  function medir() {
+    W = innerWidth
+    H = innerHeight
+    const chico = Math.min(W, H) < 620
+    const mx = chico ? 16 : W * .055
+    const my = chico ? 16 : H * .085
+    bloqueW = W - mx * 2
+    bloqueH = H - my * 2
+    bloqueLeft = mx
+    bloqueTop = my
+    S = bloqueW / 1730
+    navH = bloqueH * .108
+    panelH = bloqueH - navH - JUNTA * S
+    panelW = bloqueW
+    panelTop = bloqueTop + navH + JUNTA * S
+    vertical = H > W * 1.05
+
+    renderer.setSize(W, H)
+    camara.aspect = W / H
+    camara.position.set(0, 0, (H / 2) / Math.tan(THREE.MathUtils.degToRad(15)))
+    camara.updateProjectionMatrix()
+
+    gotas.repeat.set(bloqueW / (180 * S), bloqueH / (180 * S))
+
+    // El plano del video tiene que tapar todo el frustum a z = -900
+    const distPlano = camara.position.z + 900
+    const altoPlano = 2 * Math.tan(THREE.MathUtils.degToRad(15)) * distPlano
+    planoVideo.scale.set(altoPlano * camara.aspect * 1.05, altoPlano * 1.05, 1)
+
+    dibujarPagina()
+    construirCapaTexto()
+  }
+
+  // Nav + 5 celdas
+  let piezaNav = null
+  function construir() {
+    piezaNav = crearPieza({ esNav: true })
+    CELDAS.forEach((c) => crearPieza({ sheen: c.sheen }))
+    piezas.forEach((p, i) => sortearVuelo(p, i, piezas.length))
+    piezas.forEach((p) => { p.vuelo = 1 })        // entra volando
+  }
+
+  function actualizarGeometrias(t) {
+    // Nav
+    const nx0 = bloqueLeft - W / 2, nx1 = bloqueLeft + bloqueW - W / 2
+    const ny0 = H / 2 - bloqueTop, ny1 = H / 2 - (bloqueTop + navH)
+    const navPts = [{ x: nx0, y: ny0 }, { x: nx1, y: ny0 }, { x: nx1, y: ny1 }, { x: nx0, y: ny1 }]
+    aplicar(piezaNav, navPts)
+
+    // Celdas
+    CELDAS.forEach((c, i) => {
+      const pts = c.pts.map((k) => aMundo(puntoVivo(k, t)))
+      aplicar(piezas[i + 1], pts)
+    })
+  }
+
+  function aplicar(p, ptsMundo) {
+    const { geo, forma } = geometriaPieza(ptsMundo)
+    p.malla.geometry.dispose()
+    p.malla.geometry = geo
+    p.texto.geometry.dispose()
+    p.texto.geometry = geometriaTexto(forma)
+    p.centro = centroide(ptsMundo)
+  }
+
+  // --- Sliver "← Volver" --------------------------------------------------
+  function crearSliver() {
+    const k = W / 1918
+    const f = [[.147, .243], [.252, .169], [.287, .277], [.151, .258]]
+    const pts = f.map(([fx, fy]) => ({ x: fx * W - W / 2, y: H / 2 - fy * H }))
+    const forma = shapeRedondeado(pts, 7 * k)
+    const geo = new THREE.ExtrudeGeometry(forma, {
+      depth: 11 * k, bevelEnabled: true, bevelThickness: 2.2 * k,
+      bevelSize: 2.2 * k, bevelSegments: 3, curveSegments: 6,
+    })
+    const c = centroide(pts)
+    geo.translate(-c.x, -c.y, 0)
+    const malla = new THREE.Mesh(geo, materialVidrio({ iridiscencia: .35, conGlow: false }))
+    malla.position.set(c.x, c.y, 0)
+    malla.rotation.y = -.16
+    malla.rotation.x = .08
+    malla.scale.setScalar(0.001)
+    malla.visible = false
+    escena.add(malla)
+    return { malla, baseRY: -.16, baseRX: .08, escala: 0, escalaObj: 0, hover: false }
+  }
+
+  // --- Capa DOM de texto --------------------------------------------------
+  const capa = document.getElementById('capa-texto')
+  function construirCapaTexto() {
+    const tam = Math.min(panelW * .078, panelH * .20)
+    const padX = panelW * .062
+    const oy = navH + JUNTA * S
+    const ySub = oy + panelH * .20 + tam * .82 + tam * .97 + 42 * S
+    const pillY = ySub + 58 * S
+    capa.style.width = bloqueW + 'px'
+    capa.style.height = bloqueH + 'px'
+    capa.innerHTML = `
+      <h1 style="left:${padX}px; top:${oy + panelH * .20}px; width:${panelW - padX * 2}px;
+                 font-size:${tam}px; font-weight:500; line-height:.97; letter-spacing:-.045em;">Tu lavadero bajo control.</h1>
+      <p style="left:${padX}px; top:${ySub - 14 * S}px; width:${panelW * .6}px; font-size:${15 * S}px; line-height:${24 * S}px;">
+        Cada auto, desde que entra hasta que se lo llevan. Tablero en vivo, avisos al cliente y la caja del día, sin planillas.</p>
+      <a id="btn-pill" href="/login" style="left:${padX}px; top:${pillY}px; width:${116 * S}px; height:${40 * S}px;" aria-label="Probar gratis">Probar gratis</a>
+      <button id="btn-ver" type="button" style="left:${padX + 116 * S + 28 * S}px; top:${pillY + 8 * S}px; width:${160 * S}px; height:${24 * S}px;">Ver cómo funciona</button>
+      <a id="btn-ingresar" href="/login" style="right:${26 * S}px; top:${navH / 2 - 11 * S}px; width:${70 * S}px; height:${22 * S}px;">Ingresar</a>`
+
+    const pill = capa.querySelector('#btn-pill')
+    pill.addEventListener('pointerenter', () => { hoverPill = true; dibujarPagina() })
+    pill.addEventListener('pointerleave', () => { hoverPill = false; dibujarPagina() })
+
+    const ver = capa.querySelector('#btn-ver')
+    ver.addEventListener('pointerenter', () => { hoverLink = true; dibujarPagina() })
+    ver.addEventListener('pointerleave', () => { hoverLink = false; dibujarPagina() })
+    ver.addEventListener('click', estallar)
+
+    const ing = capa.querySelector('#btn-ingresar')
+    ing.addEventListener('pointerenter', () => { hoverNav = 3; dibujarPagina() })
+    ing.addEventListener('pointerleave', () => { hoverNav = -1; dibujarPagina() })
+  }
+
+  function ubicarCapaTexto() {
+    // Proyecta las 4 esquinas del bloque ya inclinado y arma la homografía
+    const esq = [
+      new THREE.Vector3(bloqueLeft - W / 2, H / 2 - bloqueTop, 0),
+      new THREE.Vector3(bloqueLeft + bloqueW - W / 2, H / 2 - bloqueTop, 0),
+      new THREE.Vector3(bloqueLeft - W / 2, H / 2 - bloqueTop - bloqueH, 0),
+      new THREE.Vector3(bloqueLeft + bloqueW - W / 2, H / 2 - bloqueTop - bloqueH, 0),
+    ].map((v) => {
+      v.applyMatrix4(raiz.matrixWorld)
+      const p = v.project(camara)
+      return { x: (p.x * .5 + .5) * W, y: (-p.y * .5 + .5) * H }
+    })
+    capa.style.transform = `matrix3d(${matriz3d(bloqueW, bloqueH, esq).join(',')})`
+  }
+
+  // --- Vista de funciones -------------------------------------------------
+  const vistaFunciones = document.getElementById('funciones')
+  const btnVolver = document.getElementById('volver')
+
+  function estallar() {
+    if (modo !== 'normal') return
+    modo = 'estallando'
+    tModo = 0
+    piezas.forEach((p, i) => sortearVuelo(p, i, piezas.length))
+    btnVolver.style.left = (.219 * W) + 'px'
+    btnVolver.style.top = (.238 * H) + 'px'
+    capa.style.pointerEvents = 'none'
+    capa.querySelectorAll('a,button').forEach((el) => { el.style.pointerEvents = 'none' })
+  }
+
+  function volver() {
+    if (modo !== 'funciones') return
+    modo = 'volviendo'
+    tModo = 0
+    vistaFunciones.classList.remove('visible')
+    btnVolver.classList.remove('visible')
+    sliver.escalaObj = 0
+    capa.querySelectorAll('a,button').forEach((el) => { el.style.pointerEvents = 'auto' })
+  }
+  btnVolver.addEventListener('click', volver)
+  btnVolver.addEventListener('pointerenter', () => { if (sliver) sliver.hover = true })
+  btnVolver.addEventListener('pointerleave', () => { if (sliver) sliver.hover = false })
+
+  // --- Eventos ------------------------------------------------------------
+  addEventListener('pointermove', (e) => {
+    punteroDentro = true
+    punteroPx.x = e.clientX
+    punteroPx.y = e.clientY
+    puntero.x = (e.clientX / W) * 2 - 1
+    puntero.y = -(e.clientY / H) * 2 + 1
+    objetivoY = THREE.MathUtils.degToRad(puntero.x * 7 - 1.2)
+    objetivoX = THREE.MathUtils.degToRad(-(-puntero.y) * 5.5 + .8)
+    punteroPanel.x = (e.clientX - bloqueLeft) / panelW
+    punteroPanel.y = (e.clientY - panelTop) / panelH
+    punteroMundo.set(e.clientX - W / 2, H / 2 - e.clientY, 0)
+  })
+  addEventListener('pointerleave', () => { punteroDentro = false; objetivoX = 0; objetivoY = 0 })
+  addEventListener('blur', () => { punteroDentro = false; objetivoX = 0; objetivoY = 0 })
+  addEventListener('resize', () => { medir() })
+
+  // --- Bucle --------------------------------------------------------------
+  const reloj = new THREE.Clock()
+  let acumGeo = 0
+
+  function animar() {
+    requestAnimationFrame(animar)
+    const dt = Math.min(reloj.getDelta(), .05)
+    const t = reloj.elapsedTime
+    tModo += dt
+
+    // Inclinación global, suavizado exponencial de ~0.3 s
+    const k = 1 - Math.exp(-dt / .3 * 2.2)
+    inclinacionX += (objetivoX - inclinacionX) * k
+    inclinacionY += (objetivoY - inclinacionY) * k
+    raiz.rotation.x = inclinacionX
+    raiz.rotation.y = inclinacionY
+
+    // Geometría viva ~45 veces por segundo
+    acumGeo += dt
+    if (acumGeo > 1 / 45 && (modo === 'normal' || modo === 'entrando')) {
+      acumGeo = 0
+      actualizarGeometrias(t)
+    }
+
+    // Brillo del cursor
+    glowFuerza += ((punteroDentro && modo === 'normal' ? 1 : 0) - glowFuerza) * (1 - Math.exp(-dt * 6))
+    piezas.forEach((p) => {
+      p.malla.material.userData.uPuntero.value.copy(punteroMundo)
+      p.malla.material.userData.uGlow.value = glowFuerza
+    })
+
+    // Hover por raycast
+    if (modo === 'normal' && punteroDentro) {
+      raiz.updateMatrixWorld()
+      rayo.setFromCamera(puntero, camara)
+      const golpes = rayo.intersectObjects(piezas.map((p) => p.malla), false)
+      const nueva = golpes.length ? piezas.find((p) => p.malla === golpes[0].object) : null
+      if (nueva !== hovereada) hovereada = nueva
+    } else {
+      hovereada = null
+    }
+
+    piezas.forEach((p) => {
+      const activa = p === hovereada
+      p.altoObj = activa ? (p.esNav ? 32 * S : 50 * S) : 0
+      p.malla.material.iridescence = THREE.MathUtils.lerp(p.malla.material.iridescence, activa ? 1 : .55, dt * 6)
+      p.malla.material.envMapIntensity = THREE.MathUtils.lerp(p.malla.material.envMapIntensity, activa ? 1.9 : 1, dt * 6)
+
+      if (activa && p.centro) {
+        // El borde más cercano al puntero se hunde
+        const dx = (punteroMundo.x - p.centro.x) / (bloqueW / 2)
+        const dy = (punteroMundo.y - p.centro.y) / (bloqueH / 2)
+        p.tipYObj = THREE.MathUtils.clamp(dx, -1, 1) * .24
+        p.tipXObj = THREE.MathUtils.clamp(-dy, -1, 1) * .24
+      } else {
+        p.tipXObj = 0; p.tipYObj = 0
+      }
+
+      // Resorte k 170, c 19
+      const a = 170 * (p.altoObj - p.alto) - 19 * p.vAlto
+      p.vAlto += a * dt
+      p.alto += p.vAlto * dt
+      p.tipX += (p.tipXObj - p.tipX) * (1 - Math.exp(-dt * 9))
+      p.tipY += (p.tipYObj - p.tipY) * (1 - Math.exp(-dt * 9))
+
+      // Vuelo (estallido / regreso / entrada)
+      let v = p.vuelo
+      if (modo === 'estallando') {
+        v = clamp01((tModo - p.retardo) / DUR_VUELO)
+        v = v * v * v                                        // ease-in cúbico
+      } else if (modo === 'volviendo' || modo === 'entrando') {
+        const u = clamp01((tModo - p.retardo * (modo === 'volviendo' ? 1 : .6)) / DUR_VUELO)
+        v = 1 - easeOutBack(u)                               // vuelve con un leve rebote
+      }
+      p.vuelo = v
+
+      const vol = Math.max(0, v)
+      const d = 900 * S
+      p.grupo.position.set(
+        p.dir.x * d * vol,
+        p.dir.y * d * vol - 1400 * S * vol * vol,            // gravedad
+        p.alto + p.dir.z * d * vol,
+      )
+      p.grupo.rotation.set(p.tipX + p.giroEje.x * p.giroCant * vol,
+                           p.tipY + p.giroEje.y * p.giroCant * vol,
+                           p.giroEje.z * p.giroCant * vol)
+      p.grupo.visible = vol < .999
+    })
+
+    // Transiciones de modo
+    if (modo === 'entrando' && tModo > DUR_VUELO + .3) { modo = 'normal'; tModo = 0 }
+    if (modo === 'estallando') {
+      if (tModo > .28 && !vistaFunciones.classList.contains('visible')) {
+        vistaFunciones.classList.add('visible')
+      }
+      if (tModo > .3 && sliver) { sliver.escalaObj = 1; sliver.malla.visible = true }
+      if (tModo > .6 && !btnVolver.classList.contains('visible')) btnVolver.classList.add('visible')
+      if (tModo > DUR_VUELO + .35) { modo = 'funciones'; tModo = 0 }
+    }
+    if (modo === 'volviendo' && tModo > DUR_VUELO + .2) { modo = 'normal'; tModo = 0 }
+
+    /* Con los cascos fuera, el video queda expuesto: se oscurece bastante más. Eso le da
+       contraste al texto y, de paso, deja ilegible la marca de agua del preview. */
+    const enFunciones = modo === 'estallando' || modo === 'funciones'
+    const objBrillo = enFunciones ? 0x070709 : 0x242428
+    planoVideo.material.color.lerp(new THREE.Color(objBrillo), 1 - Math.exp(-dt * 3))
+
+    // Sliver
+    if (sliver) {
+      sliver.escala += (sliver.escalaObj - sliver.escala) * (1 - Math.exp(-dt * 7))
+      sliver.malla.scale.setScalar(Math.max(.001, sliver.escala))
+      sliver.malla.visible = sliver.escala > .01
+      const bamboleo = Math.sin(t * 6.28) * .035
+      let haciaPuntero = 0
+      if (punteroDentro) {
+        const dy = (punteroPx.y - .238 * H) / H
+        haciaPuntero = THREE.MathUtils.clamp(-dy * 2, -1, 1) * (sliver.hover ? .14 : .04)
+      }
+      sliver.malla.rotation.y = sliver.baseRY + bamboleo
+      sliver.malla.rotation.x = sliver.baseRX + haciaPuntero
+    }
+
+    capa.style.opacity = (modo === 'normal' || modo === 'entrando') ? '1' : '0'
+    ubicarCapaTexto()
+    renderer.render(escena, camara)
+  }
+
+  const clamp01 = (v) => Math.max(0, Math.min(1, v))
+  function easeOutBack(u) {
+    const c1 = 1.70158, c3 = c1 + 1
+    return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2)
+  }
+
+  medir()
+  construir()
+  sliver = crearSliver()
+  actualizarGeometrias(0)
+  animar()
+}
+if (movimientoReducido) {
+  usarFallback()
+} else {
+  try {
+    arrancar()
+  } catch (e) {
+    console.warn('No se pudo iniciar WebGL, se usa la versión estática:', e)
+    usarFallback()
+  }
+}
+</script>
+</body>
+</html>

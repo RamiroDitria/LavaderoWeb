@@ -70,6 +70,11 @@ export function LoginPage() {
         <Button type="submit" disabled={login.isPending} className="w-full">
           {login.isPending ? 'Ingresando...' : 'Ingresar'}
         </Button>
+
+        {/* La landing es un HTML aparte (carga three.js), así que va como enlace normal. */}
+        <a href="/landing" className="block text-center text-xs text-zinc-400 transition-colors hover:text-zinc-600">
+          ¿Qué es WashCarCBA?
+        </a>
       </form>
     </div>
   )
