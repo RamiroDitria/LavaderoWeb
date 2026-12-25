@@ -6,6 +6,7 @@ import { Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { CarIcon, PencilIcon, PlusIcon, TrashIcon } from '../../components/ui/icons'
+import { AguaEspuma } from '../../components/AguaEspuma'
 import { ApiError } from '../../lib/api'
 import { formatearPrecio } from '../../lib/fechas'
 import { useAuth } from '../auth/useAuth'
@@ -25,7 +26,6 @@ import {
 } from './useOrdenes'
 import { useOrdenesEventos } from './useOrdenesEventos'
 import type { EstadoOrden, MedioPago, NuevoIngresoInput, Orden } from './types'
-import { HERO_VIDEO_URL } from './video'
 
 const COLUMNAS: { estado: EstadoOrden; titulo: string; acento: string; punto: string }[] = [
   { estado: 'EN_ESPERA', titulo: 'En espera', acento: 'bg-amber-400', punto: 'bg-amber-400' },
@@ -64,8 +64,10 @@ export function TableroPage() {
   return (
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-2xl">
-        <video autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" src={HERO_VIDEO_URL} />
-        <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/95 via-zinc-900/80 to-indigo-900/50" />
+        <AguaEspuma className="absolute inset-0 h-full w-full" />
+        {/* Velo: los numeros van en blanco sobre esto, asi que la izquierda queda bien oscura
+            y el agua respira hacia la derecha, donde no hay texto. */}
+        <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/92 via-zinc-950/70 to-indigo-950/35" />
         <div className="relative space-y-5 px-5 py-6 sm:px-7 sm:py-8">
           <div className="flex items-start justify-between gap-4">
             <div>

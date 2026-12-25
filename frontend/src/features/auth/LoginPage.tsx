@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { SparklesIcon } from '../../components/ui/icons'
+import { AguaEspuma } from '../../components/AguaEspuma'
 import { ApiError } from '../../lib/api'
-import { HERO_VIDEO_URL } from '../ordenes/video'
 import { IntroEsponja } from './IntroEsponja'
 import { useAuth } from './useAuth'
 
@@ -52,8 +52,8 @@ export function LoginPage() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-zinc-900 p-4">
-      <video autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" src={HERO_VIDEO_URL} />
-      <div className="absolute inset-0 bg-gradient-to-br from-zinc-950/90 via-zinc-900/80 to-indigo-950/80" />
+      <AguaEspuma className="absolute inset-0 h-full w-full" espuma={0.5} />
+      <div className="absolute inset-0 bg-gradient-to-br from-zinc-950/78 via-zinc-950/62 to-indigo-950/58" />
 
       <form
         onSubmit={handleSubmit}
