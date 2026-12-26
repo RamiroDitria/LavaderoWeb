@@ -21,7 +21,7 @@ Al abrir una sesión nueva en esta carpeta, decile a Claude: **"Leé PLAN.md y s
 archivo se va actualizando a medida que se completa cada paso (marcando el checkbox y agregando
 la fecha), así una sesión nueva sabe exactamente dónde está parado el proyecto.
 
-**Última actualización:** 22/12/2026.
+**Última actualización:** 25/12/2026.
 
 ## Estado actual
 
@@ -43,6 +43,45 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
 
 **Etapa 1 completa en código.** Lo que falta para que esté 100% operativa (credenciales, QA en
 dispositivos reales, despliegue) está detallado en `ESTADO.md`.
+
+### Después de la Etapa 1
+
+Trabajo hecho después de cerrar los 11 pasos. No son pasos nuevos del plan: son la cara pública, la
+documentación y el despliegue del frontend.
+
+- [x] **Landing pública "Vidrio mojado"** (23/12/2026). Hero de una pantalla en three.js: la página
+  queda quebrada en cascos de vidrio mojado con el contenido impreso encima, y "Ver cómo funciona"
+  los hace estallar para revelar las cinco cosas que hace el sistema. HTML autónomo en
+  `frontend/public/landing/`, así three.js **no** entra al bundle del tablero. Incluye versión
+  estática para `prefers-reduced-motion` o navegadores sin WebGL. Ver `PROMPT_LANDING.md`.
+- [x] **Intro de esponja y burbujas antes del login** (23/12/2026). Dibujada en canvas, no es un
+  `.mp4`: pesa unos KB en vez de varios MB que habría que bajar antes de poder loguearse, y queda
+  nítida en cualquier resolución. Se muestra una vez por sesión del navegador (`sessionStorage`)
+  para que un empleado que entra todos los días no la vea en cada login; se saltea con un clic, una
+  tecla o el botón "Saltear", y no se muestra con `prefers-reduced-motion`.
+- [x] **Documentación técnica** (24/12/2026). `DOCUMENTACION_TECNICA.md`: stack con versiones,
+  arquitectura, esquema de base de datos tabla por tabla, estrategia multi-tenant, seguridad,
+  inventario de la API, frontend, procesos programados, integraciones, configuración, testing,
+  despliegue y convenciones, más las decisiones no obvias (precio congelado por orden, 404 en vez de
+  403 para recursos de otro lavadero, el service worker que no cachea `/api`) y las limitaciones
+  conocidas (token de WhatsApp en texto plano, sin rate limiting, schedulers y SSE atados a una sola
+  instancia).
+- [x] **Fondo de agua con espuma** (25/12/2026). Animación generativa en canvas en el tablero, el
+  login y la landing, en reemplazo del video de MotionSites (era un preview con marca de agua y el
+  plan nunca se activó). Loopea sin corte, pesa unos KB, no arrastra marca de agua de terceros y se
+  congela con la pestaña oculta o con `prefers-reduced-motion`. Ya no queda ninguna referencia a
+  MotionSites en el código.
+- [x] **Frontend en Vercel** (25/12/2026). `frontend/vercel.json` con el rewrite de `/api/:path*`
+  hacia el backend en Render y el catch-all al `index.html` para que React Router resuelva las rutas
+  del SPA. El `:path*` del destino faltaba en el primer intento y toda la API caía en la raíz del
+  backend (401). El Docker/compose/nginx del Paso 11 queda como alternativa de autohospedaje.
+- [x] **Gestión de usuarios exclusiva del Dueño** (25/12/2026). El ABM pasa de Dueño/Encargado a
+  solo Dueño: quien gestiona usuarios puede darse cualquier permiso, así que un Encargado podría
+  crearse un segundo Dueño y quedarse con el lavadero. Suma editar nombre/rol/estado
+  (`PUT /api/usuarios/{id}`, que reemplaza al viejo `PUT /{id}/rol` y permite reactivar a alguien
+  dado de baja) y cambiar la contraseña de cualquiera (`PUT /api/usuarios/{id}/password`, sin pedir
+  la anterior). Migración `V9__password_admin.sql` para la contraseña de `admin`.
+  `UsuarioControllerTest` pasa de 4 a 17 tests; suite completa 55/55.
 
 ## Decisiones de estructura (fijas antes de seguir)
 
