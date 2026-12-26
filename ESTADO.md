@@ -2,12 +2,64 @@
 
 **Fecha:** 26/12/2026
 **Resumen:** los 11 pasos del `PLAN.md` están implementados, más la cara pública y el deploy
-(ver "Después de la Etapa 1" en `PLAN.md`). 55 tests de backend en verde, build de producción del
+(ver "Después de la Etapa 1" en `PLAN.md`). 57 tests de backend en verde, build de producción del
 frontend limpio (372 KB, 111 KB gzip) y el flujo completo verificado a mano en el navegador
 (login → QR → tablero → cobro → reporte en PDF). **Ya está desplegada**: frontend en Vercel y
 backend en Render (`/api/health` responde 200). Lo que falta para que esté 100% operativa son
 credenciales reales (SMTP, WhatsApp), QA en dispositivos y repasar la seguridad del entorno de
-Render. Eso está detallado al final.
+Render.
+
+> **Este es el archivo de "qué falta".** El `PLAN.md` cuenta lo que ya se hizo, paso por paso; acá
+> están las decisiones que se tomaron en el camino (§1) y todo lo pendiente (§3). Si abrís una
+> sesión nueva y querés saber qué sigue, arrancá por la lista de acá abajo.
+
+---
+
+## 0. Lo próximo, en orden
+
+Los números entre paréntesis son los puntos de §3, donde está el detalle de cada uno.
+
+### Ahora — la app está en internet y esto está abierto
+
+1. [ ] **Cargar `COOKIE_SECURE=true` en Render** y redeployar (§3.1 #4). **Verificado el 26/12/2026:
+   no está puesta**, así que la cookie de sesión sale sin el flag `Secure`. Es un minuto en el panel
+   y es lo único de esta lista que no se puede hacer desde el código. Para comprobarlo después:
+   `curl -sI https://lavaderoweb-re04.onrender.com/ | grep -i set-cookie` tiene que mostrar `Secure`
+   en `JSESSIONID` y en `XSRF-TOKEN`.
+2. [ ] **Ver qué backups hace Render** de la base y cuánto los retiene (§3.2). El `pg_dump` que está
+   documentado es del stack de Docker, que hoy no corre: si Render no hace backups en el plan que
+   tenés, **no hay ningún backup**.
+3. [ ] **Rate limiting** en `/api/publico/**` y `/api/auth/login` (§3.1 #2, ~2 h). Con el QR público
+   en internet, hoy cualquiera puede llenar el tablero de autos falsos o probar contraseñas sin
+   límite.
+
+### Después — para que el lavadero la pueda usar de verdad
+
+4. [ ] **Cargar las variables de SMTP** y mandar un reporte real por mail (§3.3 #10). Hasta que no
+   pase, los reportes automáticos no le llegan a nadie.
+5. [ ] **Probarla en un celular** (§3.3 #14 y #15): abrir la URL de Vercel en un teléfono, instalar
+   la PWA y hacer el circuito completo (ingreso → lavado → cobro). Es la pantalla de uso diario y
+   nunca se vio en un teléfono físico.
+6. [ ] **Ver si Render duerme el backend** (§3.3 #16). Si el plan es gratuito, el primer login
+   después de un rato puede tardar bastante, y eso lo sufre el empleado todas las mañanas.
+7. [ ] **Correr el importador contra la base real** del escritorio, primero en simulación
+   (§3.3 #13). Necesita el archivo `.mv.db`.
+8. [ ] **WhatsApp real** (§3.3 #11): cuenta de WhatsApp Cloud API con la plantilla `vehiculo_listo`
+   aprobada. Mientras tanto la app funciona igual, simulando los envíos.
+
+### Cuando haya aire
+
+9. [ ] **Cifrar el token de WhatsApp** en la base (§3.1 #3, ~2 h). Recién pesa cuando haya tokens
+   reales cargados: hoy no hay ninguno.
+10. [ ] **Monitoreo** al `/api/health` (§3.2 #8, ~30 min), aunque sea UptimeRobot.
+11. [ ] **Nombre e identidad visual** e íconos definitivos de la PWA (§3.4 #18). Hoy dice
+    "WashCarCBA" con íconos generados por código.
+12. [ ] **Deuda técnica** (§3.5): el SSE no reconecta solo si el backend se reinicia — con Render
+    reiniciando deploys, esto se nota más que en un VPS —, no hay tests de frontend y los dos
+    schedulers no están testeados.
+
+**Etapa 2** (alta de lavaderos + suscripción de Mercado Pago) y **Etapa 3** (offline, varias
+sucursales) no entran en esta lista: son proyectos aparte, no pendientes de la Etapa 1.
 
 ---
 
@@ -107,7 +159,7 @@ después de las 21:00 eso devolvía *mañana*, así que el historial mostraba "s
 
 ## 3. Qué falta para que funcione a la perfección
 
-### 3.1 Seguridad — antes de salir a producción
+### 3.1 Seguridad — ya está en producción, así que esto corre
 
 | # | Qué | Por qué importa | Esfuerzo |
 |---|---|---|---|

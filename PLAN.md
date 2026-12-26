@@ -21,6 +21,15 @@ Al abrir una sesión nueva en esta carpeta, decile a Claude: **"Leé PLAN.md y s
 archivo se va actualizando a medida que se completa cada paso (marcando el checkbox y agregando
 la fecha), así una sesión nueva sabe exactamente dónde está parado el proyecto.
 
+**Qué archivo es cuál**, para no buscar en el equivocado:
+
+| Archivo | Qué tiene |
+|---|---|
+| `PLAN.md` (este) | Lo que **ya se hizo**, paso por paso, y las convenciones de estructura. |
+| `ESTADO.md` | Lo que **falta**. Arranca con "Lo próximo, en orden" (§0) y sigue con el detalle por tema. Es el que hay que abrir para saber qué sigue. |
+| `DOCUMENTACION_TECNICA.md` | La referencia: esquema de base, inventario de la API, convenciones. |
+| `PROMPT_LANDING.md` | Cómo está hecha la landing pública. |
+
 **Última actualización:** 25/12/2026.
 
 ## Estado actual
