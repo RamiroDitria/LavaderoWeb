@@ -1,10 +1,13 @@
 # Estado de la Etapa 1 — decisiones tomadas y qué falta
 
-**Fecha:** 22/12/2026
-**Resumen:** los 11 pasos del `PLAN.md` están implementados. 42 tests de backend en verde, build
-de producción del frontend limpio, y el flujo completo verificado a mano en el navegador
-(login → QR → tablero → cobro → reporte en PDF). **Todavía no está en producción**: faltan
-credenciales reales, QA en dispositivos y el despliegue en sí. Eso está detallado al final.
+**Fecha:** 26/12/2026
+**Resumen:** los 11 pasos del `PLAN.md` están implementados, más la cara pública y el deploy
+(ver "Después de la Etapa 1" en `PLAN.md`). 55 tests de backend en verde, build de producción del
+frontend limpio (372 KB, 111 KB gzip) y el flujo completo verificado a mano en el navegador
+(login → QR → tablero → cobro → reporte en PDF). **Ya está desplegada**: frontend en Vercel y
+backend en Render (`/api/health` responde 200). Lo que falta para que esté 100% operativa son
+credenciales reales (SMTP, WhatsApp), QA en dispositivos y repasar la seguridad del entorno de
+Render. Eso está detallado al final.
 
 ---
 
@@ -64,7 +67,8 @@ contrario.
 
 | Decisión | Por qué | Si querés cambiarlo |
 |---|---|---|
-| **Docker Compose en un VPS**, no PaaS (Railway/Render) | Es lo más barato y portable, y no ata el proyecto a un proveedor. | Los `Dockerfile` sirven igual en cualquier PaaS. |
+| ~~**Docker Compose en un VPS**, no PaaS (Railway/Render)~~ → **revertido el 25/12/2026** | Se decidió así por precio y portabilidad, pero el despliegue real terminó siendo PaaS: frontend en **Vercel**, backend en **Render**. Arrancar sin pagar un VPS ni administrar servidor pesó más. | El `docker-compose.prod.yml` sigue entero y sirve para autohospedar cuando convenga: los `Dockerfile` son los mismos. |
+| **El frontend llama a `/api` relativo**, y Vercel lo reescribe al backend en Render | Para el navegador es el mismo origen, así que la cookie de sesión funciona sin `SameSite=None` ni CORS. Ver `frontend/vercel.json`. | — |
 | **Postgres sin puerto expuesto** a internet | Solo lo ve el backend por la red interna de Docker. | — |
 | **Backup diario con `pg_dump`**, retención 14 días, en un contenedor aparte | Simple y suficiente. | **Importante:** el backup queda en el mismo disco del servidor. Hay que copiarlo afuera (ver §3.2). |
 | **La cookie `Secure` se activa por variable** (`COOKIE_SECURE`) | Si se activara siempre, no podrías entrar por HTTP mientras configurás el dominio. | — |
@@ -73,11 +77,23 @@ contrario.
 
 - **El usuario inicial (`admin`) ahora se configura por entorno** (`ADMIN_PASSWORD`). Si arranca con
   la contraseña por defecto, el log tira una advertencia grande. En el `docker-compose.prod.yml`
-  la variable es obligatoria: el stack no levanta sin ella.
+  la variable es obligatoria: el stack no levanta sin ella. Para las bases **que ya existían**, la
+  migración `V9__password_admin.sql` (25/12/2026) pisa el hash de `admin` con uno nuevo: en una
+  instalación nueva ese `UPDATE` no afecta ninguna fila, porque `DevDataSeeder` crea el usuario
+  *después* de las migraciones, y ahí la contraseña sigue saliendo de `ADMIN_PASSWORD`.
 - **Se extrajeron helpers compartidos** (`lib/fechas.ts` en el front, `common/Moneda.java` en el
   back) porque el formato de precio y fecha estaba duplicado en 4 pantallas.
 - **Patentes normalizadas** (mayúsculas, sin espacios ni guiones) para que `AB 123 CD` y `ab123cd`
   no creen dos vehículos distintos.
+
+### 1.8 Cara pública y documentación (después de la Etapa 1)
+
+| Decisión | Por qué | Si querés cambiarlo |
+|---|---|---|
+| **La landing es un HTML autónomo** en `frontend/public/landing/`, no una ruta de React | three.js pesa más que toda la app: metido en el bundle del tablero, la pantalla de uso diario cargaría más lento por una página que el empleado nunca ve. | Ver `PROMPT_LANDING.md`. |
+| **Las animaciones se dibujan en canvas, no son videos** (intro del login, agua con espuma) | Un `.mp4` de esa duración son varios MB que habría que bajar *antes* de poder loguearse, se ve borroso en pantallas grandes y, si sale de un banco de videos, puede traer marca de agua. Dibujado pesa unos KB y es nítido en cualquier resolución. | — |
+| **Todas respetan `prefers-reduced-motion`** y se congelan con la pestaña oculta; la intro del login se muestra una vez por sesión del navegador | Un empleado que entra todos los días no se banca la animación en cada login. | — |
+| **La documentación técnica vive aparte**, en `DOCUMENTACION_TECNICA.md` | Este archivo es el estado y lo que falta; aquel es la referencia (esquema de base, API, convenciones). Mezclarlos hacía que ninguno se leyera. | — |
 
 ---
 
@@ -95,13 +111,19 @@ después de las 21:00 eso devolvía *mañana*, así que el historial mostraba "s
 
 | # | Qué | Por qué importa | Esfuerzo |
 |---|---|---|---|
-| 1 | **Cambiar la contraseña de `admin`** y no usar `admin123` | Es la credencial de un usuario Dueño, con acceso a toda la facturación. | 1 min |
+| 1 | ~~**Cambiar la contraseña de `admin`**~~ | **Resuelto (25/12/2026).** La migración `V9__password_admin.sql` pisa el hash en las bases existentes; en instalaciones nuevas sale de `ADMIN_PASSWORD`. | hecho |
 | 2 | **Rate limiting en `/api/publico/**` y `/api/auth/login`** | Hoy cualquiera puede llenar el tablero de autos falsos desde el formulario del QR, o probar contraseñas sin límite. | ~2 h |
 | 3 | **Cifrar el token de WhatsApp** en la base | Está en texto plano; si alguien accede a la base, puede mandar mensajes en nombre del lavadero. | ~2 h |
-| 4 | **Poner `COOKIE_SECURE=true`** una vez que haya HTTPS | Sin esto la cookie de sesión puede viajar en claro. | 1 min |
-| 5 | **Revisar permisos de Encargado** | Hoy el Encargado puede crear usuarios Dueño y ver toda la facturación. Puede estar bien, pero conviene decidirlo explícitamente. | decisión |
+| 4 | **Poner `COOKIE_SECURE=true` en Render** | Ahora es urgente, no futuro: la app ya está desplegada y Vercel/Render sirven HTTPS, pero el default de `application.yml` es `false`, así que hay que confirmar que la variable esté cargada en el entorno de Render. | 1 min |
+| 5 | ~~**Revisar permisos de Encargado**~~ | **Resuelto (25/12/2026).** El ABM de usuarios pasó a ser exclusivo del Dueño: quien gestiona usuarios puede darse cualquier permiso, así que un Encargado podría haberse creado un segundo Dueño y quedarse con el lavadero. El Encargado sigue viendo la facturación (eso se dejó a propósito). | hecho |
 
 ### 3.2 Operación — para que no se pierdan datos
+
+> **Ojo:** los puntos 6, 7 y 9 describen el contenedor de `pg_dump` y los logs de Docker, que son
+> del stack autohospedado (§5) y **hoy no están corriendo**. Con Render, los backups y los logs los
+> maneja el proveedor, así que lo que hay que verificar es otra cosa: que el plan de Render incluya
+> backups automáticos de Postgres, cada cuánto los hace y cuánto los retiene. La pregunta de fondo
+> (punto 7: ¿alguna vez se restauró uno?) sigue valiendo igual.
 
 | # | Qué | Por qué importa | Esfuerzo |
 |---|---|---|---|
@@ -118,22 +140,24 @@ después de las 21:00 eso devolvía *mañana*, así que el historial mostraba "s
 | 11 | **WhatsApp real** | Implementado contra la API de Meta, pero **solo probado en modo simulado**. Hace falta una cuenta de WhatsApp Cloud API con la plantilla `vehiculo_listo` aprobada (`{{1}}` = nombre, `{{2}}` = monto). |
 | 12 | **Reportes automáticos** | El método que genera y manda está testeado, pero **el disparo horario no se vio correr en vivo** (habría que esperar a la hora de cierre o cambiarla temporalmente). |
 | 13 | **Importador** | La lógica está completa, pero **no se corrió contra la base real** del escritorio: no tengo el archivo `.mv.db` con datos. Correr primero la simulación. |
-| 14 | **PWA instalada** | El manifest y el service worker están, pero **la instalación real en un celular no se probó** (requiere HTTPS, no anda en `localhost` desde otro dispositivo). |
-| 15 | **QA en celular real** | El layout mobile se verificó por estructura, no en un teléfono físico. |
+| 14 | **PWA instalada** | El manifest y el service worker están, pero **la instalación real en un celular no se probó**. Ya no hay excusa de infraestructura: Vercel sirve HTTPS, así que se puede abrir la URL en un teléfono y probar "Agregar a la pantalla de inicio". |
+| 15 | **QA en celular real** | El layout mobile se verificó por estructura, no en un teléfono físico. Con el deploy en Vercel ya se puede hacer desde el celular. |
+| 16 | **Backend en Render con plan gratuito** | Si el servicio duerme por inactividad, el primer login después de un rato puede tardar bastante. Hay que ver si pasa en la práctica o si conviene el plan pago. |
 
 ### 3.4 Producto — decisiones que te quedan a vos
 
 | # | Qué | Detalle |
 |---|---|---|
-| 16 | ~~Video de fondo con marca de agua~~ | **Resuelto (25/12/2026).** Se reemplazó por una animación generativa de agua con espuma en canvas (`components/AguaEspuma.tsx` en la app, portada al HTML de la landing). Sin marca de agua, sin dependencia externa, loopea sin corte. |
-| 17 | **Nombre e identidad visual** | Hoy dice "WashCarCBA" con íconos genéricos. |
-| 18 | **Alta de lavaderos nuevos** | No existe: el primer lavadero lo crea el seeder y no hay pantalla para dar de alta otro. Es explícitamente **Etapa 2** (va con la suscripción de Mercado Pago). |
-| 19 | **Un dueño con varias sucursales** | Hoy un usuario pertenece a un solo lavadero. Está anotado como Etapa 3. |
+| 17 | ~~Video de fondo con marca de agua~~ | **Resuelto (25/12/2026).** Se reemplazó por una animación generativa de agua con espuma en canvas (`components/AguaEspuma.tsx` en la app, portada al HTML de la landing). Sin marca de agua, sin dependencia externa, loopea sin corte. |
+| 18 | **Nombre e identidad visual** | Hoy dice "WashCarCBA" con íconos genéricos. |
+| 19 | **Alta de lavaderos nuevos** | No existe: el primer lavadero lo crea el seeder y no hay pantalla para dar de alta otro. Es explícitamente **Etapa 2** (va con la suscripción de Mercado Pago). |
+| 20 | **Un dueño con varias sucursales** | Hoy un usuario pertenece a un solo lavadero. Está anotado como Etapa 3. |
 
 ### 3.5 Deuda técnica menor
 
-- **El bundle del frontend es un solo archivo de 359 KB** (107 KB gzip). Está bien, pero cuando
-  crezca conviene partirlo por ruta con `React.lazy`.
+- **El bundle del frontend es un solo archivo de 372 KB** (111 KB gzip, medido el 26/12/2026). Está
+  bien, pero viene creciendo, y cuando moleste conviene partirlo por ruta con `React.lazy`. La
+  landing no entra acá: es un HTML aparte con su propio three.js.
 - **El SSE no reconecta solo** si el backend se reinicia: hay que recargar la página. `EventSource`
   reconecta solo en caídas de red, pero no si el servidor cierra limpio.
 - **Sin tests de frontend.** Todo el testing automatizado es de backend; el front se verificó a
@@ -144,7 +168,22 @@ después de las 21:00 eso devolvía *mañana*, así que el historial mostraba "s
 
 ---
 
-## 4. Cómo desplegarlo
+## 4. Cómo está desplegado hoy
+
+- **Frontend:** Vercel, construido desde `frontend/`. El `frontend/vercel.json` tiene dos rewrites:
+  `/api/:path*` va al backend en Render, y el catch-all manda todo lo demás al `index.html` para que
+  React Router resuelva las rutas del SPA.
+- **Backend:** Render, en `https://lavaderoweb-re04.onrender.com` (`/api/health` → 200, la raíz →
+  401, que es lo esperado).
+- **Base:** Postgres administrado por Render.
+
+> Si el login empieza a fallar con 401 en todas las llamadas, lo primero a mirar es el rewrite: la
+> primera versión capturaba `/api/:path*` pero el destino no usaba el `:path*`, así que toda la API
+> caía en la raíz del backend (corregido en `e537146`).
+
+## 5. Cómo autohospedarlo (alternativa con Docker)
+
+El stack de Docker sigue entero y es la salida si en algún momento conviene dejar el PaaS.
 
 ```bash
 # En el servidor, con Docker instalado:
