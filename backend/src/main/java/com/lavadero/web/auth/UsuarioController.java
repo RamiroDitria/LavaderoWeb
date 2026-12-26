@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Gestión de usuarios. Todo acá es exclusivo del Dueño (ver {@link UsuarioService}). */
 @RestController
 @RequestMapping("/api/usuarios")
 @RequiredArgsConstructor
@@ -29,9 +30,15 @@ public class UsuarioController {
         return UsuarioAdminDto.de(usuarioService.crear(body.username(), body.password(), body.nombre(), body.rol()));
     }
 
-    @PutMapping("/{id}/rol")
-    public UsuarioAdminDto cambiarRol(@PathVariable Long id, @RequestBody CambiarRolRequest body) {
-        return UsuarioAdminDto.de(usuarioService.cambiarRol(id, body.rol()));
+    /** Nombre, rol y estado. Lo que venga en null no se toca. */
+    @PutMapping("/{id}")
+    public UsuarioAdminDto editar(@PathVariable Long id, @RequestBody EditarUsuarioRequest body) {
+        return UsuarioAdminDto.de(usuarioService.editar(id, body.nombre(), body.rol(), body.activo()));
+    }
+
+    @PutMapping("/{id}/password")
+    public void cambiarPassword(@PathVariable Long id, @RequestBody CambiarPasswordRequest body) {
+        usuarioService.cambiarPassword(id, body.password());
     }
 
     @DeleteMapping("/{id}")

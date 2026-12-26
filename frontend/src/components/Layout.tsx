@@ -24,6 +24,8 @@ interface ItemNav {
   texto: string
   Icono: (props: { className?: string }) => React.ReactElement
   soloGestion?: boolean
+  /** Más restrictivo que `soloGestion`: ni siquiera el Encargado lo ve. */
+  soloDueno?: boolean
   /** Se muestra en la barra inferior del celular (hay lugar para 4). */
   enMovil?: boolean
 }
@@ -33,7 +35,7 @@ const ITEMS: ItemNav[] = [
   { to: '/servicios', texto: 'Servicios', Icono: WrenchIcon },
   { to: '/historial', texto: 'Historial', Icono: ClockIcon, soloGestion: true },
   { to: '/reportes', texto: 'Reportes', Icono: ChartIcon, soloGestion: true, enMovil: true },
-  { to: '/usuarios', texto: 'Usuarios', Icono: UsersIcon, soloGestion: true },
+  { to: '/usuarios', texto: 'Usuarios', Icono: UsersIcon, soloDueno: true },
   { to: '/sugerencias', texto: 'Sugerencias', Icono: LightbulbIcon, soloGestion: true, enMovil: true },
   { to: '/configuracion', texto: 'Configuración', Icono: SettingsIcon, soloGestion: true },
 ]
@@ -52,10 +54,12 @@ function claseMovil({ isActive }: { isActive: boolean }) {
 
 export function Layout() {
   const { usuario, logout } = useAuth()
-  const puedeGestionar = usuario?.rol === 'DUENO' || usuario?.rol === 'ENCARGADO'
+  const esDueno = usuario?.rol === 'DUENO'
+  const puedeGestionar = esDueno || usuario?.rol === 'ENCARGADO'
   const { data: pendientes } = usePendientes(puedeGestionar)
 
-  const visibles = ITEMS.filter((item) => !item.soloGestion || puedeGestionar)
+  // Gestionar usuarios es solo del dueño: quien puede crearlos puede darse cualquier permiso.
+  const visibles = ITEMS.filter((item) => (!item.soloGestion || puedeGestionar) && (!item.soloDueno || esDueno))
   const enMovil = visibles.filter((item) => item.enMovil)
 
   function badge(to: string) {

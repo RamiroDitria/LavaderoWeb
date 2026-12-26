@@ -155,7 +155,9 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
     esas dos acciones, que el Dueño/Encargado aplica o descarta. El resto del tablero (ingreso,
     iniciar, finalizar, cobrar) sigue abierto a los tres roles.
   - ABM de usuarios (alta, roles, baja = desactivar), solo visible para Encargado/Dueño. No se
-    puede auto-desactivar ni desactivar al último Dueño activo. Se mantienen los 3 roles
+    puede auto-desactivar ni desactivar al último Dueño activo. *(Desde el 25/12/2026 la gestión de
+    usuarios pasó a ser exclusiva del Dueño y suma editar y cambiar contraseñas; ver la matriz de
+    permisos en `DOCUMENTACION_TECNICA.md`.)* Se mantienen los 3 roles
     (Dueño/Encargado/Empleado) tal cual estaban, sin renombrar ni sacar ninguno (confirmado con
     el usuario).
 

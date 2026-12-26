@@ -1,5 +1,6 @@
 package com.lavadero.web.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,7 +49,9 @@ class UsuarioControllerTest {
 
     private Long lavaderoId;
     private Long duenoId;
+    private Long empleadoId;
     private MockHttpSession sessionDueno;
+    private MockHttpSession sessionEncargado;
     private MockHttpSession sessionEmpleado;
 
     @BeforeEach
@@ -59,59 +62,169 @@ class UsuarioControllerTest {
         lavaderoId = lavadero.getId();
 
         duenoId = crearUsuario("dueno", RolUsuario.DUENO);
-        crearUsuario("empleado", RolUsuario.EMPLEADO);
+        crearUsuario("encargado", RolUsuario.ENCARGADO);
+        empleadoId = crearUsuario("empleado", RolUsuario.EMPLEADO);
 
         sessionDueno = login("dueno");
+        sessionEncargado = login("encargado");
         sessionEmpleado = login("empleado");
     }
 
+    // ---------- Alta ----------
+
     @Test
-    void altaCambioDeRolYBaja() throws Exception {
-        MvcResult creado = postJson(sessionDueno, "/api/usuarios",
+    void duenoCreaUsuarios() throws Exception {
+        postJson(sessionDueno, "/api/usuarios",
                         new CrearUsuarioRequest("nuevo", "secreta123", "Nuevo Usuario", RolUsuario.EMPLEADO))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("nuevo"))
                 .andExpect(jsonPath("$.rol").value("EMPLEADO"))
-                .andReturn();
-        Long nuevoId = objectMapper.readTree(creado.getResponse().getContentAsString()).get("id").asLong();
+                .andExpect(jsonPath("$.activo").value(true));
+    }
 
-        putJson(sessionDueno, "/api/usuarios/" + nuevoId + "/rol", new CambiarRolRequest(RolUsuario.ENCARGADO))
+    @Test
+    void soloElDuenoPuedeCrearUsuarios() throws Exception {
+        for (MockHttpSession sesion : new MockHttpSession[]{sessionEncargado, sessionEmpleado}) {
+            postJson(sesion, "/api/usuarios",
+                            new CrearUsuarioRequest("otro", "secreta123", "Otro", RolUsuario.EMPLEADO))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void usernameDuplicadoDevuelve409() throws Exception {
+        postJson(sessionDueno, "/api/usuarios",
+                        new CrearUsuarioRequest("empleado", "secreta123", "Repetido", RolUsuario.EMPLEADO))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void passwordCortaAlCrearDevuelve422() throws Exception {
+        postJson(sessionDueno, "/api/usuarios",
+                        new CrearUsuarioRequest("corto", "1234", "Corto", RolUsuario.EMPLEADO))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    // ---------- Edición ----------
+
+    @Test
+    void duenoEditaNombreYRol() throws Exception {
+        putJson(sessionDueno, "/api/usuarios/" + empleadoId,
+                        new EditarUsuarioRequest("Nombre Nuevo", RolUsuario.ENCARGADO, null))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Nombre Nuevo"))
                 .andExpect(jsonPath("$.rol").value("ENCARGADO"));
+    }
 
-        deleteAccion(sessionDueno, "/api/usuarios/" + nuevoId).andExpect(status().isOk());
+    @Test
+    void editarPuedeReactivarUnUsuarioDadoDeBaja() throws Exception {
+        deleteAccion(sessionDueno, "/api/usuarios/" + empleadoId).andExpect(status().isOk());
+
+        putJson(sessionDueno, "/api/usuarios/" + empleadoId, new EditarUsuarioRequest(null, null, true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(true));
+    }
+
+    @Test
+    void elDuenoNoPuedeCambiarseElRolASiMismo() throws Exception {
+        putJson(sessionDueno, "/api/usuarios/" + duenoId, new EditarUsuarioRequest(null, RolUsuario.EMPLEADO, null))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void soloElDuenoPuedeEditar() throws Exception {
+        putJson(sessionEncargado, "/api/usuarios/" + empleadoId, new EditarUsuarioRequest("Hackeado", null, null))
+                .andExpect(status().isForbidden());
+    }
+
+    // ---------- Contraseña ----------
+
+    @Test
+    void duenoCambiaLaPasswordYElUsuarioEntraConLaNueva() throws Exception {
+        putJson(sessionDueno, "/api/usuarios/" + empleadoId + "/password", new CambiarPasswordRequest("nuevaClave1"))
+                .andExpect(status().isOk());
+
+        // La vieja ya no sirve...
+        Cookie xsrf = obtenerCsrfCookie();
+        mockMvc.perform(post("/api/auth/login")
+                        .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("empleado", "secreta123"))))
+                .andExpect(status().isUnauthorized());
+
+        // ...y la nueva sí
+        Cookie xsrf2 = obtenerCsrfCookie();
+        mockMvc.perform(post("/api/auth/login")
+                        .cookie(xsrf2).header("X-XSRF-TOKEN", xsrf2.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("empleado", "nuevaClave1"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void laPasswordNuevaSeGuardaHasheada() throws Exception {
+        putJson(sessionDueno, "/api/usuarios/" + empleadoId + "/password", new CambiarPasswordRequest("nuevaClave1"))
+                .andExpect(status().isOk());
+
+        String hash = usuarioRepository.findById(empleadoId).orElseThrow().getPasswordHash();
+        assertThat(hash).doesNotContain("nuevaClave1").startsWith("$2");
+        assertThat(passwordEncoder.matches("nuevaClave1", hash)).isTrue();
+    }
+
+    @Test
+    void passwordCortaDevuelve422() throws Exception {
+        putJson(sessionDueno, "/api/usuarios/" + empleadoId + "/password", new CambiarPasswordRequest("corta"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void soloElDuenoPuedeCambiarPasswords() throws Exception {
+        putJson(sessionEncargado, "/api/usuarios/" + empleadoId + "/password", new CambiarPasswordRequest("nuevaClave1"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ---------- Baja ----------
+
+    @Test
+    void duenoDaDeBaja() throws Exception {
+        deleteAccion(sessionDueno, "/api/usuarios/" + empleadoId).andExpect(status().isOk());
 
         mockMvc.perform(get("/api/usuarios").session(sessionDueno))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.username=='nuevo')].activo").value(false));
+                .andExpect(jsonPath("$[?(@.username=='empleado')].activo").value(false));
+    }
+
+    @Test
+    void unUsuarioDadoDeBajaNoPuedeEntrar() throws Exception {
+        deleteAccion(sessionDueno, "/api/usuarios/" + empleadoId).andExpect(status().isOk());
+
+        Cookie xsrf = obtenerCsrfCookie();
+        mockMvc.perform(post("/api/auth/login")
+                        .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("empleado", "secreta123"))))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void noPuedeAutodesactivarse() throws Exception {
-        deleteAccion(sessionDueno, "/api/usuarios/" + duenoId)
-                .andExpect(status().isUnprocessableEntity());
+        deleteAccion(sessionDueno, "/api/usuarios/" + duenoId).andExpect(status().isUnprocessableEntity());
     }
 
     @Test
-    void noPuedeDesactivarAlUltimoDuenoActivo() throws Exception {
-        postJson(sessionDueno, "/api/usuarios",
-                        new CrearUsuarioRequest("encargado2", "secreta123", "Encargado Dos", RolUsuario.ENCARGADO))
-                .andExpect(status().isOk());
-        MockHttpSession sessionEncargado2 = login("encargado2");
-
-        deleteAccion(sessionEncargado2, "/api/usuarios/" + duenoId)
-                .andExpect(status().isUnprocessableEntity());
+    void soloElDuenoPuedeDarDeBaja() throws Exception {
+        deleteAccion(sessionEncargado, "/api/usuarios/" + empleadoId).andExpect(status().isForbidden());
     }
+
+    // ---------- Listado ----------
 
     @Test
-    void empleadoNoPuedeGestionarUsuarios() throws Exception {
-        mockMvc.perform(get("/api/usuarios").session(sessionEmpleado))
-                .andExpect(status().isForbidden());
-
-        postJson(sessionEmpleado, "/api/usuarios",
-                new CrearUsuarioRequest("otro", "secreta123", "Otro", RolUsuario.EMPLEADO))
-                .andExpect(status().isForbidden());
+    void soloElDuenoVeLaListaDeUsuarios() throws Exception {
+        mockMvc.perform(get("/api/usuarios").session(sessionDueno)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/usuarios").session(sessionEncargado)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/usuarios").session(sessionEmpleado)).andExpect(status().isForbidden());
     }
+
+    // ---------- Helpers ----------
 
     private Long crearUsuario(String username, RolUsuario rol) {
         Usuario usuario = new Usuario();

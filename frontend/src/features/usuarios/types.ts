@@ -14,3 +14,10 @@ export interface CrearUsuarioInput {
   nombre: string
   rol: RolUsuario
 }
+
+/** Edición parcial: lo que va en undefined no se modifica. */
+export interface EditarUsuarioInput {
+  nombre?: string
+  rol?: RolUsuario
+  activo?: boolean
+}

@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
-import type { RolUsuario } from '../auth/types'
-import type { CrearUsuarioInput, UsuarioAdmin } from './types'
+import type { CrearUsuarioInput, EditarUsuarioInput, UsuarioAdmin } from './types'
 
 const USUARIOS_QUERY_KEY = ['usuarios']
 
-export function useUsuarios() {
+export function useUsuarios(habilitado = true) {
   return useQuery<UsuarioAdmin[]>({
     queryKey: USUARIOS_QUERY_KEY,
     queryFn: () => api<UsuarioAdmin[]>('/usuarios'),
+    enabled: habilitado,
   })
 }
 
@@ -21,12 +21,20 @@ export function useCrearUsuario() {
   })
 }
 
-export function useCambiarRol() {
+/** Nombre, rol y estado. Lo que no se manda no se toca. */
+export function useEditarUsuario() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, rol }: { id: number; rol: RolUsuario }) =>
-      api<UsuarioAdmin>(`/usuarios/${id}/rol`, { method: 'PUT', body: JSON.stringify({ rol }) }),
+    mutationFn: ({ id, ...input }: EditarUsuarioInput & { id: number }) =>
+      api<UsuarioAdmin>(`/usuarios/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: USUARIOS_QUERY_KEY }),
+  })
+}
+
+export function useCambiarPassword() {
+  return useMutation({
+    mutationFn: ({ id, password }: { id: number; password: string }) =>
+      api<void>(`/usuarios/${id}/password`, { method: 'PUT', body: JSON.stringify({ password }) }),
   })
 }
 

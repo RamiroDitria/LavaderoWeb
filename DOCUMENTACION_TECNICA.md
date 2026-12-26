@@ -224,9 +224,10 @@ dominio, no en el controller, y por eso no se puede saltear llamando a la API di
 | `V6__reportes.sql` | `config_reportes`, `reportes_enviados` |
 | `V7__qr_publico.sql` | Columnas `slug` y `qr_habilitado`; columna `origen` en órdenes |
 | `V8__notificaciones.sql` | `config_whatsapp`, `notificaciones` |
+| `V9__password_admin.sql` | Cambia la contraseña del usuario `admin` (solo datos, sin esquema) |
 
 > **Las migraciones aplicadas no se editan nunca.** Flyway guarda un checksum de cada una; si
-> cambia, la aplicación falla al arrancar. Todo cambio de esquema va en un archivo `V9__...` nuevo.
+> cambia, la aplicación falla al arrancar. Todo cambio de esquema va en un archivo `V10__...` nuevo.
 
 ### Diagrama de entidades
 
@@ -491,12 +492,16 @@ no hay nada que un atacante pueda secuestrar, y el cliente no tendría de dónde
 | Eliminar una orden | ✅ | ✅ | ❌ (sugiere) |
 | Resolver sugerencias | ✅ | ✅ | ❌ |
 | Historial y reportes | ✅ | ✅ | ❌ |
-| Gestionar usuarios | ✅ | ✅ | ❌ |
+| Gestionar usuarios (alta, edición, contraseñas, baja) | ✅ | ❌ | ❌ |
 | Configuración (QR, WhatsApp) | ✅ | ✅ | ❌ |
 | Importar datos del escritorio | ✅ | ❌ | ❌ |
 
-Reglas adicionales: un usuario no puede desactivarse a sí mismo, y no se puede dejar al lavadero
-sin ningún Dueño activo.
+Reglas adicionales: un usuario no puede desactivarse a sí mismo ni cambiarse el rol, y no se puede
+dejar al lavadero sin ningún Dueño activo.
+
+**Por qué gestionar usuarios es solo del Dueño:** quien puede crear y editar usuarios puede darse a
+sí mismo cualquier permiso del sistema. Un Encargado con esa facultad podría crearse un segundo
+Dueño y quedarse con el lavadero, así que es una atribución del dueño del negocio y no se delega.
 
 ### Rutas públicas
 
@@ -572,7 +577,7 @@ Base: `/api`. Todas las respuestas en JSON salvo el PDF y el PNG del QR.
 | Método | Ruta | Acceso |
 |---|---|---|
 | GET / POST / PUT `{id}` / DELETE `{id}` | `/api/servicios` | GET: autenticado · resto: **Dueño** |
-| GET / POST / PUT `{id}/rol` / DELETE `{id}` | `/api/usuarios` | Dueño/Encargado |
+| GET / POST / PUT `{id}` / PUT `{id}/password` / DELETE `{id}` | `/api/usuarios` | **Dueño** |
 | GET | `/api/reportes/resumen?desde&hasta` | Dueño/Encargado |
 | GET | `/api/reportes/pdf?desde&hasta` | Dueño/Encargado (devuelve `application/pdf`) |
 | POST | `/api/reportes/enviar?desde&hasta` | Dueño/Encargado |
@@ -655,7 +660,8 @@ evento — por eso el tablero se actualiza solo entre dispositivos.
 | `/login` | Público | Ingreso (con intro animada) |
 | `/` | Autenticado | Tablero |
 | `/servicios` | Autenticado | Catálogo |
-| `/historial`, `/reportes`, `/usuarios`, `/sugerencias`, `/configuracion` | Dueño/Encargado | — |
+| `/historial`, `/reportes`, `/sugerencias`, `/configuracion` | Dueño/Encargado | — |
+| `/usuarios` | **Dueño** | ABM de usuarios |
 
 El sidebar oculta lo que el rol no puede usar, pero **el permiso real lo aplica el backend**: la UI
 solo evita mostrar acciones que fallarían.
