@@ -14,8 +14,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
-  # Detrás de nginx/Caddy con HTTPS, para que Spring sepa el esquema y host reales.
-  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  # Detrás de un proxy con HTTPS (Render, nginx, Caddy), para que Spring sepa el esquema y
+  # host reales en vez del http:// interno. Ponerlo en `none` solo si el backend queda
+  # expuesto directo a internet, donde los X-Forwarded-* los puede falsear cualquiera.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:framework}
   servlet:
     session:
       cookie:

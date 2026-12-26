@@ -1,6 +1,7 @@
 package com.lavadero.web.auth;
 
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
@@ -29,14 +30,24 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+    /**
+     * La cookie XSRF-TOKEN la escribe este repositorio, no el contenedor, así que
+     * `server.servlet.session.cookie.secure` (o sea COOKIE_SECURE) no la alcanza: hay que
+     * pasarle el flag a mano. Se lee de la misma propiedad para que quede una sola perilla.
+     */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(
+            HttpSecurity http,
+            @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSegura) throws Exception {
         CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
         requestHandler.setCsrfRequestAttributeName(null);
 
+        CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokenRepository.setCookieCustomizer(cookie -> cookie.secure(cookieSegura));
+
         http
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(requestHandler)
                         // El formulario del QR es público y sin sesión: no hay cookie que robar,
                         // así que CSRF no aplica (y el cliente no tiene de dónde sacar el token).
