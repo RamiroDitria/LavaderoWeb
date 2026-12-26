@@ -55,9 +55,9 @@ los addons). Sin build step y sin imágenes: todo el contenido se dibuja por có
 Reemplaza el negro plano del original. Es lo que hace que el vidrio se lea como **mojado** y no
 como una maqueta abstracta.
 
-- **Fuente:** `HERO_VIDEO_URL` de `frontend/src/features/ordenes/video.ts` (hoy el preview de
-  MotionSites). Un `<video>` oculto con `autoplay loop muted playsinline`, envuelto en
-  `THREE.VideoTexture` (`colorSpace = SRGBColorSpace`).
+- **Fuente:** `crearAguaEspuma()`, una animación generativa dibujada a un canvas y envuelta en
+  `THREE.CanvasTexture` (`colorSpace = SRGBColorSpace`), que avanza a 20 fps. Antes era un video
+  de MotionSites; se reemplazó porque tenía marca de agua y dependía de un servicio externo.
 - **Tres usos simultáneos:**
   1. **Fondo de escena** (`scene.background`), oscurecido al ~22 % de luminancia y desaturado al
      40 %. Solo se ve **entre las grietas** de los cascos: las juntas negras del original pasan a
@@ -71,10 +71,8 @@ como una maqueta abstracta.
 - **Si el video no carga o `prefers-reduced-motion`:** se cae a `#050507` plano y las gotas quedan
   estáticas. Nada se rompe.
 
-> **Nota:** el video actual es el *preview* de MotionSites y tiene marca de agua. Oscurecido al
-> 22 % y visto solo por las rendijas entre cascos queda prácticamente ilegible — mucho menos
-> visible que en el hero actual del tablero. Igual, si se contrata el plan, se cambia una sola
-> constante.
+> **Nota:** al no haber marca de agua que esconder, el agua puede verse bastante más que con el
+> video original, tanto por las grietas como en la vista de las cinco funciones.
 
 ---
 

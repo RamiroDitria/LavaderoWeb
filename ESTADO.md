@@ -125,7 +125,7 @@ después de las 21:00 eso devolvía *mañana*, así que el historial mostraba "s
 
 | # | Qué | Detalle |
 |---|---|---|
-| 16 | **Video de fondo con marca de agua** | El tablero y el login usan un *preview* de MotionSites que dice "motionsites" encima. Para la versión limpia hace falta un plan pago; la URL está aislada en `frontend/src/features/ordenes/video.ts`. |
+| 16 | ~~Video de fondo con marca de agua~~ | **Resuelto (25/12/2026).** Se reemplazó por una animación generativa de agua con espuma en canvas (`components/AguaEspuma.tsx` en la app, portada al HTML de la landing). Sin marca de agua, sin dependencia externa, loopea sin corte. |
 | 17 | **Nombre e identidad visual** | Hoy dice "WashCarCBA" con íconos genéricos. |
 | 18 | **Alta de lavaderos nuevos** | No existe: el primer lavadero lo crea el seeder y no hay pantalla para dar de alta otro. Es explícitamente **Etapa 2** (va con la suscripción de Mercado Pago). |
 | 19 | **Un dueño con varias sucursales** | Hoy un usuario pertenece a un solo lavadero. Está anotado como Etapa 3. |

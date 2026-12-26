@@ -31,7 +31,7 @@ la fecha), así una sesión nueva sabe exactamente dónde está parado el proyec
 - [x] **Paso 3: servicios y precios** (21/12/2026). Solo el Dueño gestiona servicios. Ver "Paso a
   paso" más abajo.
 - [x] **Paso 4: tablero** (21/12/2026). 3 columnas (en espera/en lavado/listo), contadores del día,
-  SSE en vivo, animación de fondo (MotionSites, preview sin plan pago). Ver "Paso a paso" más abajo.
+  SSE en vivo y fondo animado de agua con espuma. Ver "Paso a paso" más abajo.
 - [x] **Paso 5: historial, sugerencias y usuarios** (21/12/2026). Ver "Paso a paso" más abajo.
 - [x] **Paso 6: reportes** (22/12/2026). Vista previa, PDF, mail y automáticos por lavadero.
 - [x] **Paso 7: QR propio** (22/12/2026). Formulario público en `/r/<slug>`.
@@ -138,10 +138,10 @@ marcarlo. Avisar al terminar cada uno antes de seguir con el próximo (así se r
   - Contadores arriba: autos ingresados hoy, servicios realizados hoy (= órdenes cobradas hoy).
   - Actualización en vivo con Server-Sent Events: cuando alguien cambia un estado, los demás que
     tienen el tablero abierto lo ven sin refrescar. Verificado a mano con dos pestañas.
-  - Animación de fondo con MotionSites (`list_backgrounds`, sin plan de Studio ni membresía
-    activos): es un video de **preview** público (con marca de agua), no el asset final —
-    `get_background_video` devuelve `plan_required` sin plan pago. Si se quiere la versión limpia
-    hay que contratar un plan en motionsites.ai y cambiar la URL en `TableroPage.tsx`.
+  - Fondo animado de agua con espuma de detergente, dibujado en canvas
+    (`components/AguaEspuma.tsx`). Reemplazó al video de MotionSites, que era un preview con
+    marca de agua: al ser generativo no tiene punto de empalme, pesa unos KB y no depende de
+    un servicio externo. Corre a 30 fps y al 70 % de resolución.
   - Cualquier usuario autenticado puede operar el tablero (no solo Dueño, a diferencia del ABM de
     servicios) — es la herramienta de trabajo diario.
   - Test de aislamiento.
